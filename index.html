@@ -3,11 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Low-poly island · Blender + Three.js</title>
+    <title>Christmas countdown</title>
+    <meta
+      name="description"
+      content="A spinning low-poly island dressed for Christmas, counting down to December 17 at 4:30 p.m. Toronto time, with one King James verse each day."
+    />
     <link rel="icon" href="data:," />
     <style>
-      /* A soft sky behind the canvas. The 3D renderer is transparent, so
-         this CSS gradient shows through as the background. */
       html,
       body {
         margin: 0;
@@ -20,6 +22,7 @@
           #eef3e8 100%
         );
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        -webkit-text-size-adjust: 100%;
       }
 
       canvas {
@@ -28,32 +31,132 @@
         height: 100%;
       }
 
-      .caption {
+      /* The verse and countdown are real text over the scene, not part of
+         the 3D model, so they stay sharp on a phone. The card sits along
+         the bottom edge and leaves the island itself in view. */
+      .panel {
         position: fixed;
-        left: 16px;
-        bottom: 14px;
+        z-index: 2;
+        left: 50%;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        transform: translateX(-50%);
+        box-sizing: border-box;
+        width: min(36rem, calc(100vw - 16px));
+        max-height: min(40dvh, 22rem);
+        overflow: auto;
+        overscroll-behavior: contain;
+        padding: 12px 16px 13px;
+        border-radius: 16px;
+        border-top: 4px solid #b4332c;
+        background: rgba(255, 251, 245, 0.97);
+        color: #1a2330;
+        box-shadow: 0 10px 28px rgba(36, 44, 38, 0.16);
+      }
+
+      .kicker {
         margin: 0;
-        color: rgba(30, 42, 54, 0.72);
-        font-size: 13px;
+        font-size: 0.8125rem;
+        font-weight: 650;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #8a3a32;
+      }
+
+      .countdown {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+        margin-top: 8px;
+        text-align: center;
+      }
+
+      /* Author `display` rules would otherwise override the hidden attribute. */
+      [hidden] {
+        display: none !important;
+      }
+
+      .countdown b {
+        display: block;
+        font-size: clamp(1.35rem, 6vw, 1.7rem);
+        font-weight: 720;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.05;
+        color: #1a2330;
+      }
+
+      .countdown span {
+        display: block;
+        margin-top: 2px;
+        font-size: 0.8125rem;
+        line-height: 1.2;
+        color: #526170;
+      }
+
+      .off-title {
+        margin: 6px 0 0;
+        font-size: clamp(1.8rem, 7vw, 2.3rem);
+        font-weight: 720;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        color: #1d4a32;
+      }
+
+      .off-note {
+        margin: 4px 0 0;
+        font-size: 1rem;
+        line-height: 1.35;
+        color: #3c4c44;
+      }
+
+      .verse {
+        margin: 10px 0 0;
+        padding: 0;
+        border: 0;
+        font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+        font-size: 1.0625rem;
+        line-height: 1.45;
+        color: #1a2330;
+      }
+
+      .reference {
+        margin: 6px 0 0;
+        font-size: 1rem;
+        font-weight: 700;
         letter-spacing: 0.01em;
-        pointer-events: none;
-        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+        color: #7d2e28;
       }
 
       .hint {
         position: fixed;
-        right: 16px;
-        bottom: 14px;
+        z-index: 2;
+        top: max(10px, env(safe-area-inset-top));
+        right: 14px;
         margin: 0;
-        color: rgba(30, 42, 54, 0.45);
-        font-size: 12px;
+        color: rgba(30, 42, 54, 0.55);
+        font-size: 0.75rem;
         pointer-events: none;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .panel {
+          scroll-behavior: auto;
+        }
       }
     </style>
 
-    <!-- Import maps let the browser load Three.js from a CDN, with no
-         build step (no npm, no bundler). Pinning 0.187.0 keeps the page
-         stable if a newer Three.js release changes something. -->
     <script type="importmap">
       {
         "imports": {
@@ -65,7 +168,13 @@
     <script type="module" src="./main.js"></script>
   </head>
   <body>
-    <p class="caption">Low-poly island · Blender + Three.js</p>
-    <p class="hint">Drag to orbit · scroll to zoom</p>
+    <section id="panel" class="panel" aria-labelledby="panel-kicker">
+      <p id="panel-kicker" class="kicker">Christmas vacation</p>
+      <div id="status"></div>
+      <blockquote id="verse" class="verse"></blockquote>
+      <p id="reference" class="reference"></p>
+      <p id="spoken" class="sr-only" aria-live="polite"></p>
+    </section>
+    <p class="hint">Drag to look around</p>
   </body>
 </html>

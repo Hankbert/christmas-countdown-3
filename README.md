@@ -1,13 +1,17 @@
-# Low-poly island
+# Christmas countdown island
 
-A small floating island you can spin around in your browser. It is a starter
-project for the **Grok + Blender + Three.js** chain: Blender builds the 3D
-model, Three.js shows it on a web page, and you can ask Grok to change either
-part.
+A small floating island you can spin around in your browser, dressed for
+Christmas. Blender builds the 3D models, Three.js shows them on a web page,
+and a card along the bottom counts down to **December 17, 2026, 4:30 p.m.
+America/Toronto**. Each calendar day shows one public-domain King James verse,
+as ordinary HTML text so it stays sharp on a phone. After that moment the card
+stays on **You're off.**
+
+The original island still spins. If your system asks for reduced motion, the
+spin, the bob, and the twinkling lights stop; you can still drag to look around.
 
 Open the page (see [How to view it on a Mac](#how-to-view-it-on-a-mac) below)
-and drag to look around. The island turns slowly on its own and bobs a little,
-as if it were floating.
+and drag to look around.
 
 ![A low-poly island with a cottage, trees and clouds](preview.png)
 
@@ -16,10 +20,14 @@ as if it were floating.
 | File | What it is |
 | --- | --- |
 | `blender/build_island.py` | A Python script that Blender runs to *build* the island. |
-| `island.glb` | The finished 3D model (the grass, rock, house, trees and clouds, plus their colours). |
-| `index.html` | The web page (the sky background, the caption, and the hook-up to Three.js). |
-| `main.js` | The JavaScript that loads the model, lights it, and lets you orbit the camera. |
-| `preview.png` | A still picture of the starting view. |
+| `blender/build_christmas.py` | A Python script that builds the Christmas props (trees, presents, lights, and the rest). |
+| `island.glb` | The island model (the grass, rock, house, trees and clouds). |
+| `christmas.glb` | The Christmas props, loaded beside the island. |
+| `index.html` | The web page: sky, the reading card, and the hook-up to Three.js. |
+| `main.js` | Loads both models, lights the scene, spins the view, and updates the countdown. |
+| `verses.js` | The vacation instant and one exact KJV verse for each day. |
+| `netlify.toml` | Tells Netlify this folder is a static site. Nothing here deploys on its own. |
+| `preview.png` | A still picture of the scene. |
 
 You do **not** need Blender installed just to look at the island in a browser.
 You only need Blender if you want to rebuild or edit the model.
@@ -37,10 +45,17 @@ You only need Blender if you want to rebuild or edit the model.
    on the web. You can open the same file in Blender, in a browser, or in many
    other 3D tools. If you rebuild the script, this file is overwritten.
 
-3. **The web page** loads Three.js (a 3D library) from a CDN, then loads
-   `island.glb`. It adds a warm sun with soft shadows, a sky-coloured fill
-   light, and a CSS gradient for the sky. The island slowly auto-rotates
-   (this pauses while you drag) and bobs gently; the clouds bob on their own.
+3. **The Christmas script** builds a separate `christmas.glb` the same way:
+   two decorated trees, wrapped presents, a sled, a snowman, candy canes, a
+   wreath, stockings, lanterns, snow, and strings of lights. The page parents
+   that group to the island so it bobs and spins with it. The verse is not
+   painted onto a model; it is HTML text in the card.
+
+4. **The web page** loads Three.js (a 3D library) from a CDN, then loads
+   `island.glb` and `christmas.glb`. It adds a warm sun with soft shadows, a
+   sky-coloured fill light, and a CSS gradient for the sky. The view slowly
+   auto-rotates (this pauses while you drag) and the island bobs gently; the
+   clouds bob on their own. The card reads the clock in America/Toronto.
 
 The colours and sizes live in a **SETTINGS** section at the top of
 `build_island.py`, so you can tweak a number, rerun the script, and refresh
@@ -103,6 +118,12 @@ In this folder, on a Mac where Blender is in Applications:
 The `-b` flag means “run in the background, no window.” It will print
 `Exported …/island.glb` when it is done. Refresh the browser page to see
 the new model.
+
+The Christmas props are a second script, and they do not change the island:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --python blender/build_christmas.py
+```
 
 ### From Blender’s Scripting tab (handy while you experiment)
 

@@ -1,0 +1,3 @@
+# Static site. The repository root is the site; there is no build step.
+[build]
+  publish = "."
