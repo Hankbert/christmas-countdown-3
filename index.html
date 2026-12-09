@@ -10,6 +10,7 @@
       content="A spinning low-poly Dickens Christmas village at dusk, counting down to December 17 at 4:30 p.m. Toronto time, with one King James verse each day."
     />
     <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./card.css" />
     <style>
       html,
       body {
@@ -36,101 +37,6 @@
         height: 100%;
       }
 
-      /* The verse and countdown are real text over the scene, not part of
-         the 3D model, so they stay sharp on a phone. The card sits along
-         the bottom edge and leaves the island itself in view. */
-      .panel {
-        position: fixed;
-        z-index: 2;
-        left: 50%;
-        bottom: max(10px, env(safe-area-inset-bottom));
-        transform: translateX(-50%);
-        box-sizing: border-box;
-        width: min(36rem, calc(100vw - 16px));
-        max-height: min(40dvh, 22rem);
-        overflow: auto;
-        overscroll-behavior: contain;
-        padding: 12px 16px 13px;
-        border-radius: 16px;
-        border-top: 4px solid #b4332c;
-        background: rgba(255, 251, 245, 0.97);
-        color: #1a2330;
-        box-shadow: 0 10px 28px rgba(36, 44, 38, 0.16);
-      }
-
-      .kicker {
-        margin: 0;
-        font-size: 0.8125rem;
-        font-weight: 650;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #8a3a32;
-      }
-
-      .countdown {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 6px;
-        margin-top: 8px;
-        text-align: center;
-      }
-
-      /* Author `display` rules would otherwise override the hidden attribute. */
-      [hidden] {
-        display: none !important;
-      }
-
-      .countdown b {
-        display: block;
-        font-size: clamp(1.35rem, 6vw, 1.7rem);
-        font-weight: 720;
-        font-variant-numeric: tabular-nums;
-        line-height: 1.05;
-        color: #1a2330;
-      }
-
-      .countdown span {
-        display: block;
-        margin-top: 2px;
-        font-size: 0.8125rem;
-        line-height: 1.2;
-        color: #526170;
-      }
-
-      .off-title {
-        margin: 6px 0 0;
-        font-size: clamp(1.8rem, 7vw, 2.3rem);
-        font-weight: 720;
-        line-height: 1.1;
-        letter-spacing: -0.02em;
-        color: #1d4a32;
-      }
-
-      .off-note {
-        margin: 4px 0 0;
-        font-size: 1rem;
-        line-height: 1.35;
-        color: #3c4c44;
-      }
-
-      .verse {
-        margin: 10px 0 0;
-        padding: 0;
-        border: 0;
-        font-family: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-        font-size: 1.0625rem;
-        line-height: 1.45;
-        color: #1a2330;
-      }
-
-      .reference {
-        margin: 6px 0 0;
-        font-size: 1rem;
-        font-weight: 700;
-        letter-spacing: 0.01em;
-        color: #7d2e28;
-      }
-
       .hint {
         position: fixed;
         z-index: 2;
@@ -155,11 +61,6 @@
         border: 0;
       }
 
-      @media (prefers-reduced-motion: reduce) {
-        .panel {
-          scroll-behavior: auto;
-        }
-      }
     </style>
 
     <script type="importmap">
@@ -173,11 +74,38 @@
     <script type="module" src="./main.js"></script>
   </head>
   <body>
-    <section id="panel" class="panel" aria-labelledby="panel-kicker">
-      <p id="panel-kicker" class="kicker">Christmas vacation</p>
-      <div id="status"></div>
-      <blockquote id="verse" class="verse"></blockquote>
-      <p id="reference" class="reference"></p>
+    <section
+      id="panel"
+      class="panel"
+      aria-labelledby="panel-kicker"
+      tabindex="0"
+      title="Drag to move. Double-click or double-tap to put it back."
+    >
+      <div class="grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="card-grid">
+        <div class="card-main">
+          <p class="kicker-row">
+            <span id="panel-kicker" class="kicker">Christmas vacation</span>
+            <span id="today" class="today"></span>
+          </p>
+          <p id="headline" class="headline"></p>
+          <p class="target">
+            <time id="target" datetime="2026-12-17T16:30:00-05:00"></time>
+          </p>
+          <div id="status"></div>
+          <div class="progress">
+            <div id="candles" class="candles" aria-hidden="true"></div>
+            <p id="progress-text" class="progress-text"></p>
+          </div>
+        </div>
+        <div class="card-verse">
+          <p class="verse-label"><span class="star" aria-hidden="true">&#10022;</span> Verse for today</p>
+          <div id="verse-scroll" class="verse-scroll">
+            <blockquote id="verse" class="verse"></blockquote>
+          </div>
+          <p class="ref-row"><span id="reference" class="reference"></span><span class="kjv">King James Version</span></p>
+        </div>
+      </div>
       <p id="spoken" class="sr-only" aria-live="polite"></p>
     </section>
     <p class="hint">Drag to look around</p>

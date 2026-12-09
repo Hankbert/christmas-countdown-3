@@ -12,7 +12,15 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { isOff, remainingParts, vacationInstant, verseFor } from "./verses.js";
+import {
+  TIME_ZONE,
+  VACATION,
+  isOff,
+  remainingParts,
+  vacationInstant,
+  verseFor,
+  zonedLocalToUtc,
+} from "./verses.js";
 
 // ---------------------------------------------------------------------------
 // Renderer, scene, camera
@@ -106,9 +114,9 @@ function frameSettings() {
   const halfWidth = Math.atan(Math.tan(halfFov) * aspect);
   const fit = (portrait ? 7.0 : 6.4) / Math.tan(halfWidth);
   if (portrait) {
-    return { portrait, distance: Math.min(40, Math.max(18, fit)), targetY: -2.4 };
+    return { portrait, distance: Math.min(40, Math.max(18, fit)), targetY: -3.0 };
   }
-  return { portrait, distance: Math.max(14.6, fit), targetY: -0.35 };
+  return { portrait, distance: Math.max(15.6, fit), targetY: -0.2 };
 }
 
 function frameDistance() {
@@ -301,16 +309,20 @@ loader.load(
     glows.forEach(addGlow);
     smokes.forEach(addSmoke);
 
-    clouds = ["Cloud1", "Cloud2", "Cloud3", "Cloud4"]
-      .map((name) => root.getObjectByName(name))
-      .filter(Boolean)
-      .map((obj, i) => ({
+    clouds = [];
+    for (let i = 1; root.getObjectByName(`Cloud${i}`); i += 1) {
+      const obj = root.getObjectByName(`Cloud${i}`);
+      clouds.push({
         obj,
         baseY: obj.position.y,
+        radius: Math.hypot(obj.position.x, obj.position.z),
+        angle: Math.atan2(obj.position.z, obj.position.x),
+        orbit: (0.012 + 0.004 * (i % 3)) * (i % 2 ? 1 : -1),
         phase: i * 1.3,
-        amount: 0.14 + i * 0.03,
-        speed: 0.45 + i * 0.1,
-      }));
+        amount: 0.14 + i * 0.02,
+        speed: 0.45 + i * 0.07,
+      });
+    }
 
     window.__ISLAND_READY__ = true;
     window.__VILLAGE_READY__ = true;
@@ -369,6 +381,8 @@ function stepSnow(dt, t) {
   snowGeo.attributes.position.needsUpdate = true;
 }
 
+window.__getAzimuth = () => controls.getAzimuthalAngle();
+
 window.__setAngle = function setAngle(radians) {
   const offset = camera.position.clone().sub(controls.target);
   const radius = Math.hypot(offset.x, offset.z);
@@ -383,16 +397,24 @@ window.__setAngle = function setAngle(radians) {
 
 // ---------------------------------------------------------------------------
 // Countdown and verse. HTML text, updated from the Toronto clock.
+// The target instant, the verse for each day and the "You're off." state all
+// come from verses.js, unchanged.
 // ---------------------------------------------------------------------------
 
 const panelEl = document.getElementById("panel");
 const statusEl = document.getElementById("status");
 const verseEl = document.getElementById("verse");
+const verseScrollEl = document.getElementById("verse-scroll");
 const referenceEl = document.getElementById("reference");
 const spokenEl = document.getElementById("spoken");
+const headlineEl = document.getElementById("headline");
+const todayEl = document.getElementById("today");
+const targetEl = document.getElementById("target");
+const candlesEl = document.getElementById("candles");
+const progressTextEl = document.getElementById("progress-text");
 
 const countdownEl = document.createElement("div");
-countdownEl.className = "countdown";
+countdownEl.className = "units";
 countdownEl.setAttribute("aria-hidden", "true");
 
 const unitNodes = {};
@@ -403,9 +425,20 @@ for (const [key, singular, plural] of [
   ["seconds", "second", "seconds"],
 ]) {
   const cell = document.createElement("div");
-  const num = document.createElement("b");
+  cell.className = "unit";
+  const swing = document.createElement("div");
+  swing.className = "swing";
+  const string = document.createElement("span");
+  string.className = "string";
+  const ball = document.createElement("div");
+  ball.className = "ball";
+  const num = document.createElement("span");
+  num.className = "num";
+  ball.append(num);
+  swing.append(string, ball);
   const label = document.createElement("span");
-  cell.append(num, label);
+  label.className = "unit-label";
+  cell.append(swing, label);
   countdownEl.append(cell);
   unitNodes[key] = { num, label, singular, plural };
 }
@@ -421,7 +454,68 @@ offNote.textContent = "Vacation started December 17 at 4:30 p.m., Toronto time."
 offEl.append(offTitle, offNote);
 statusEl.append(countdownEl, offEl);
 
+// One candle for each day from December 1 to the 17th, and a star at the door.
+const CANDLES = VACATION.day;
+const candleNodes = [];
+for (let i = 0; i < CANDLES; i += 1) {
+  const candle = document.createElement("span");
+  candle.className = "candle";
+  candlesEl.append(candle);
+  candleNodes.push(candle);
+}
+const doorNode = document.createElement("span");
+doorNode.className = "door";
+doorNode.textContent = "\u2726";
+candlesEl.append(doorNode);
+
+const HEADLINES = {
+  far: "A long, quiet winter",
+  long: "The days stay quiet",
+  closing: "The cold is thinning",
+  close: "Almost at the door",
+  festive: "The merriest day",
+};
+
+const dateParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: TIME_ZONE,
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric",
+});
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: TIME_ZONE,
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+const ymdParts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function calendarDaysLeft(now) {
+  const [y, m, d] = ymdParts.format(now).split("-").map(Number);
+  const today = Date.UTC(y, m - 1, d);
+  const goal = Date.UTC(VACATION.year, VACATION.month - 1, VACATION.day);
+  return Math.round((goal - today) / 86400000);
+}
+
+const hour12 = VACATION.hour % 12 || 12;
+const meridiem = VACATION.hour >= 12 ? "p.m." : "a.m.";
+const minuteText = String(VACATION.minute).padStart(2, "0");
+const targetText = `${dateParts.format(vacationInstant())} \u00b7 ${hour12}:${minuteText} ${meridiem} Toronto`;
+targetEl.textContent = targetText;
+
+// The candle march starts on December 1 at midnight, Toronto time.
+const marchStart = zonedLocalToUtc(VACATION.year, 12, 1, 0, 0, TIME_ZONE).getTime();
+
 let spokenKey = "";
+let lastVerseRef = "";
+let lastCandles = -1;
+let lastProgress = "";
 
 function renderClock() {
   const now = new Date();
@@ -429,10 +523,13 @@ function renderClock() {
   const offNow = isOff(now);
   const parts = remainingParts(target.getTime() - now.getTime());
   const verse = verseFor(now);
+  const daysLeft = calendarDaysLeft(now);
 
   panelEl.dataset.state = offNow ? "off" : "counting";
   countdownEl.hidden = offNow;
   offEl.hidden = !offNow;
+  headlineEl.hidden = offNow;
+  todayEl.textContent = shortDate.format(now).replace(",", " \u00b7");
 
   if (!offNow) {
     for (const key of Object.keys(unitNodes)) {
@@ -440,10 +537,42 @@ function renderClock() {
       node.num.textContent = String(parts[key]).padStart(2, "0");
       node.label.textContent = parts[key] === 1 ? node.singular : node.plural;
     }
+    const tone =
+      daysLeft <= 0 ? "festive" : daysLeft >= 18 ? "far" : daysLeft >= 11 ? "long" : daysLeft >= 6 ? "closing" : "close";
+    headlineEl.textContent = HEADLINES[tone];
   }
 
-  verseEl.textContent = verse.text;
-  referenceEl.textContent = verse.reference;
+  // Progress: candles lit up to today, plus how far along the march we are.
+  const lit = offNow ? CANDLES : Math.min(CANDLES, Math.max(1, CANDLES - Math.max(daysLeft, 0)));
+  if (lit !== lastCandles) {
+    lastCandles = lit;
+    candleNodes.forEach((node, i) => node.classList.toggle("lit", i < lit));
+    doorNode.classList.toggle("lit", lit >= CANDLES);
+  }
+  const span = target.getTime() - marchStart;
+  const pct = offNow ? 100 : Math.max(0, Math.min(100, Math.floor(((now.getTime() - marchStart) / span) * 100)));
+  let progressHtml;
+  if (offNow) {
+    progressHtml = "Every candle is lit. <b>The door is open.</b>";
+  } else if (daysLeft <= 0) {
+    progressHtml = `Every candle is lit \u00b7 <b>today is the day</b> \u00b7 ${pct}% of the way`;
+  } else {
+    const sleeps = daysLeft === 1 ? "1 sleep" : `${daysLeft} sleeps`;
+    progressHtml = `Candle <b>${lit}</b> of ${CANDLES} \u00b7 <b>${sleeps}</b> to go \u00b7 ${pct}% of the way`;
+  }
+  if (progressHtml !== lastProgress) {
+    lastProgress = progressHtml;
+    progressTextEl.innerHTML = progressHtml;
+  }
+
+  if (verse.reference !== lastVerseRef) {
+    lastVerseRef = verse.reference;
+    verseEl.textContent = verse.text;
+    referenceEl.textContent = verse.reference;
+    verseEl.classList.toggle("long", verse.text.length > 170);
+    verseScrollEl.scrollTop = 0;
+  }
+  verseScrollEl.classList.toggle("scrolls", verseScrollEl.scrollHeight > verseScrollEl.clientHeight + 1);
 
   const key = offNow
     ? `off|${verse.reference}`
@@ -458,6 +587,206 @@ function renderClock() {
 
 renderClock();
 window.setInterval(renderClock, 1000);
+
+// ---------------------------------------------------------------------------
+// Glass reflection. As the island turns, a soft highlight slides across the
+// card, glowing in the colour of the shop window that is passing behind it.
+// Only four CSS variables change, and only when the angle has moved.
+// ---------------------------------------------------------------------------
+
+// Window glow of the shops, in the order the camera meets them as it turns:
+// Toys, Books, Baker, Linen (one every quarter turn).
+const SHOP_GLOW = [
+  [255, 176, 103],
+  [255, 215, 161],
+  [255, 177, 90],
+  [255, 201, 138],
+];
+const lerp = (a, b, t) => a + (b - a) * t;
+let lastSheenAngle = Infinity;
+
+function setSheen(x, warm, rgb) {
+  panelEl.style.setProperty("--sheen-x", `${x.toFixed(1)}%`);
+  panelEl.style.setProperty("--sheen-warm", warm.toFixed(3));
+  panelEl.style.setProperty("--sheen-rgb", rgb.map(Math.round).join(" "));
+  // A little clearer over dark streets, a little denser over bright windows.
+  panelEl.style.setProperty("--glass-a", (0.7 + 0.08 * warm).toFixed(3));
+}
+
+function updateSheen() {
+  const az = controls.getAzimuthalAngle();
+  if (Math.abs(az - lastSheenAngle) < 0.004) return;
+  lastSheenAngle = az;
+  // k counts quarter turns from the Toys shop; f is how far off a shop's
+  // front we are (0 means a shop window is dead ahead).
+  const k = (az - Math.PI / 4) / (Math.PI / 2);
+  const near = Math.round(k);
+  const f = k - near;
+  const idx = ((near % 4) + 4) % 4;
+  const next = (((near + (f >= 0 ? 1 : -1)) % 4) + 4) % 4;
+  const mix = Math.abs(f) * 2 > 1 ? 1 : Math.abs(f) * 2;
+  const rgb = SHOP_GLOW[idx].map((c, i) => lerp(c, SHOP_GLOW[next][i], mix * 0.5));
+  const warm = 0.2 + 0.8 * Math.cos(Math.PI * f) ** 2;
+  setSheen(-12 + 124 * (f + 0.5), warm, rgb);
+}
+
+function staticSheen() {
+  lastSheenAngle = Infinity;
+  setSheen(38, 0.45, SHOP_GLOW[0]);
+}
+if (motionReduced()) staticSheen();
+motionQuery.addEventListener("change", () => {
+  if (motionReduced()) staticSheen();
+});
+
+// ---------------------------------------------------------------------------
+// Moving the card. Drag it with a mouse, finger or pen; it never turns the
+// island (the card is not part of the canvas, and we stop the events anyway).
+// It stays inside the window, remembers where you left it, and a double-click
+// or double-tap puts it back at the bottom.
+// ---------------------------------------------------------------------------
+
+const POS_KEY = "christmas-card-position-v1";
+const EDGE = 8;
+let placed = null; // { cx, cy }: the card's centre as a fraction of the window
+
+function applyPlacement() {
+  if (!placed) return;
+  const w = panelEl.offsetWidth;
+  const h = panelEl.offsetHeight;
+  const maxLeft = Math.max(EDGE, window.innerWidth - w - EDGE);
+  const maxTop = Math.max(EDGE, window.innerHeight - h - EDGE);
+  const left = Math.min(maxLeft, Math.max(EDGE, placed.cx * window.innerWidth - w / 2));
+  const top = Math.min(maxTop, Math.max(EDGE, placed.cy * window.innerHeight - h / 2));
+  panelEl.classList.add("placed");
+  panelEl.style.left = `${left}px`;
+  panelEl.style.top = `${top}px`;
+}
+
+function placeAt(left, top) {
+  const w = panelEl.offsetWidth;
+  const h = panelEl.offsetHeight;
+  placed = {
+    cx: (left + w / 2) / window.innerWidth,
+    cy: (top + h / 2) / window.innerHeight,
+  };
+  applyPlacement();
+}
+
+function resetPlacement() {
+  placed = null;
+  panelEl.classList.remove("placed");
+  panelEl.style.left = "";
+  panelEl.style.top = "";
+  try {
+    localStorage.removeItem(POS_KEY);
+  } catch (e) {
+    /* storage may be blocked; the card still works */
+  }
+}
+
+function savePlacement() {
+  if (!placed) return;
+  try {
+    localStorage.setItem(POS_KEY, JSON.stringify(placed));
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+try {
+  const saved = JSON.parse(localStorage.getItem(POS_KEY) || "null");
+  if (saved && Number.isFinite(saved.cx) && Number.isFinite(saved.cy)) {
+    placed = { cx: Math.min(1, Math.max(0, saved.cx)), cy: Math.min(1, Math.max(0, saved.cy)) };
+    applyPlacement();
+  }
+} catch (e) {
+  /* ignore a bad saved value */
+}
+
+let drag = null;
+let lastTapAt = 0;
+
+panelEl.addEventListener("pointerdown", (event) => {
+  if (event.pointerType === "mouse" && event.button !== 0) return;
+  event.stopPropagation();
+  const rect = panelEl.getBoundingClientRect();
+  drag = {
+    id: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    left: rect.left,
+    top: rect.top,
+    moved: false,
+    at: performance.now(),
+  };
+  panelEl.setPointerCapture(event.pointerId);
+});
+
+panelEl.addEventListener("pointermove", (event) => {
+  if (!drag || event.pointerId !== drag.id) return;
+  event.stopPropagation();
+  const dx = event.clientX - drag.startX;
+  const dy = event.clientY - drag.startY;
+  if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+  if (!drag.moved) {
+    drag.moved = true;
+    panelEl.classList.add("dragging");
+  }
+  const w = panelEl.offsetWidth;
+  const h = panelEl.offsetHeight;
+  const left = Math.min(window.innerWidth - w - EDGE, Math.max(EDGE, drag.left + dx));
+  const top = Math.min(window.innerHeight - h - EDGE, Math.max(EDGE, drag.top + dy));
+  placeAt(left, top);
+});
+
+function endDrag(event) {
+  if (!drag || event.pointerId !== drag.id) return;
+  event.stopPropagation();
+  const wasDrag = drag.moved;
+  const startedAt = drag.at;
+  drag = null;
+  panelEl.classList.remove("dragging");
+  if (panelEl.hasPointerCapture(event.pointerId)) panelEl.releasePointerCapture(event.pointerId);
+  if (wasDrag) {
+    savePlacement();
+    lastTapAt = 0;
+    return;
+  }
+  // A quick tap. Two in a row put the card back.
+  if (event.type === "pointerup") {
+    const now = performance.now();
+    if (now - lastTapAt < 380 && now - startedAt < 300) {
+      resetPlacement();
+      lastTapAt = 0;
+    } else {
+      lastTapAt = now;
+    }
+  }
+}
+panelEl.addEventListener("pointerup", endDrag);
+panelEl.addEventListener("pointercancel", endDrag);
+panelEl.addEventListener("dblclick", (event) => {
+  event.stopPropagation();
+  resetPlacement();
+});
+panelEl.addEventListener("wheel", (event) => event.stopPropagation(), { passive: true });
+
+// Keyboard: arrow keys nudge the card, Home or Escape puts it back.
+panelEl.addEventListener("keydown", (event) => {
+  const step = event.shiftKey ? 60 : 20;
+  const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (event.key === "Home" || event.key === "Escape") {
+    resetPlacement();
+    event.preventDefault();
+  } else if (moves[event.key]) {
+    const rect = panelEl.getBoundingClientRect();
+    const [dx, dy] = moves[event.key];
+    placeAt(rect.left + dx, rect.top + dy);
+    savePlacement();
+    event.preventDefault();
+  }
+});
 
 // ---------------------------------------------------------------------------
 // Animation
@@ -477,10 +806,14 @@ function animate() {
     island.position.y = reduce ? 0 : Math.sin(t * 0.6) * 0.09;
   }
   for (const cloud of clouds) {
+    if (!reduce) cloud.angle += cloud.orbit * dt;
+    cloud.obj.position.x = Math.cos(cloud.angle) * cloud.radius;
+    cloud.obj.position.z = Math.sin(cloud.angle) * cloud.radius;
     cloud.obj.position.y = reduce
       ? cloud.baseY
       : cloud.baseY + Math.sin(t * cloud.speed + cloud.phase) * cloud.amount;
   }
+  if (!reduce) updateSheen();
 
   stepSmoke(dt, t, reduce);
   if (!reduce) stepSnow(dt, t);
@@ -519,4 +852,5 @@ window.addEventListener("resize", () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   frameDistance();
+  applyPlacement();
 });

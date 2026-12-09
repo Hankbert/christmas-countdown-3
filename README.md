@@ -35,8 +35,10 @@ and drag to look around.
 | `village.glb` | The village model the page loads (about 1.9 MB). |
 | `blender/build_island.py`, `blender/build_christmas.py` | The original island and Christmas-prop scripts. `build_village.py` reuses their helpers, so keep all three together. |
 | `island.glb`, `christmas.glb` | The original island and props. The page no longer loads them; they are kept for reference. |
-| `index.html` | The web page: dusk sky, the reading card, and the hook-up to Three.js. |
-| `main.js` | Loads the village, lights it for dusk, adds snow and chimney smoke, spins the view, and updates the countdown. |
+| `index.html` | The web page: dusk sky, the card's markup, and the hook-up to Three.js. |
+| `card.css` | The frosted-glass countdown card: layout, gold details, the sheen, the phone layout and the no-blur fallback. |
+| `fonts/` | Fraunces and Outfit (SIL Open Font License) for the card, as in christmas-countdown. |
+| `main.js` | Loads the village, lights it for dusk, adds snow and chimney smoke, spins the view, drives the card's glass reflection, and updates the countdown. |
 | `verses.js` | The vacation instant and one exact KJV verse for each day. |
 | `netlify.toml` | Tells Netlify this folder is a static site. Nothing here deploys on its own. |
 | `preview.png` | A still picture of the scene. |
@@ -57,12 +59,26 @@ You only need Blender if you want to rebuild or edit the model.
    into one mesh (set `MERGE_STATIC = False` to keep them separate), and
    exports `village.glb`.
 
-2. **Named markers in the model** tell the page where things happen:
+2. **The card** is plain HTML and CSS over the canvas. It shows the
+   countdown on four hanging gold-ringed ornaments, today's date, the target
+   moment (day of the week, date and time), a row of 17 candles (one per day
+   in December, lit up to today) with "sleeps to go" and the percentage of the
+   way there, and the day's verse with its reference. It is frosted glass
+   (`backdrop-filter` blur over a translucent dusk-blue tint), and a soft
+   highlight slides across it as the island turns, glowing in the colour of
+   the shop window passing behind (`main.js` sets four CSS variables from the
+   camera angle). You can drag the card anywhere with a mouse or a finger; it
+   remembers its place, stays inside the window, and a double-click or
+   double-tap puts it back. Browsers without `backdrop-filter`, or with
+   "reduce transparency" on, get a solid card, and with reduced motion the
+   highlight stays still.
+
+3. **Named markers in the model** tell the page where things happen:
    `Smoke_<Shop>_<n>` sits on top of each chimney pot (and the cart's stove
    pipe), and `Glow_<name>` marks each lamp, shop window and the cart, where
-   the page adds a warm light. `Cloud1` to `Cloud4` bob on their own.
+   the page adds a warm light. `Cloud1` to `Cloud5` hang high above the rooftops and slowly circle the island.
 
-3. **The web page** loads Three.js from a CDN, then `village.glb`. It lights
+4. **The web page** loads Three.js from a CDN, then `village.glb`. It lights
    the scene for dusk (a blue sky light, a cool moon that casts the shadows,
    warm point lights at the markers), draws snowfall as soft points, sends
    low-poly smoke puffs up from every chimney, twinkles any material whose

@@ -1,0 +1,557 @@
+/* The reading card: a frosted-glass panel in the village's dusk blues and
+   candlelight gold. The type is Fraunces (display and verse) and Outfit
+   (labels), both under the SIL Open Font License, as in christmas-countdown.
+
+   Variables main.js keeps up to date, all cheap to change:
+     --sheen-x      0%..100%   where the highlight sits as the island turns
+     --sheen-warm   0..1       how much warm shop light is passing behind
+     --sheen-rgb    "r g b"    the colour of the shop that is passing
+     --glass-a      0..1       tint strength: a little clearer over dark
+                               streets, a little denser over bright windows
+*/
+
+@font-face {
+  font-family: Fraunces;
+  src: url("./fonts/fraunces-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: Fraunces;
+  src: url("./fonts/fraunces-italic.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: Outfit;
+  src: url("./fonts/outfit-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+.panel {
+  --serif: Fraunces, "Iowan Old Style", Palatino, Georgia, serif;
+  --sans: Outfit, "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --gold: #f8dc90;
+  --gold-deep: #c99a3e;
+  --cream: #fdf1d8;
+  --muted: #f3e8cf;
+  --flame: #ffb347;
+  --sheen-x: 40%;
+  --sheen-warm: 0.35;
+  --sheen-rgb: 255 190 110;
+  --glass-a: 0.68;
+
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(56rem, calc(100vw - 20px));
+  padding: 15px 22px 14px;
+  border-radius: 20px;
+  color: var(--cream);
+  font-family: var(--sans);
+  line-height: 1.4;
+  isolation: isolate;
+  overflow: hidden;
+
+  /* Dusk-blue glass: a translucent dark tint, with the village blurred
+     behind it. */
+  background:
+    linear-gradient(180deg, rgb(26 35 84 / var(--glass-a)), rgb(10 14 38 / calc(var(--glass-a) + 0.1)));
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  backdrop-filter: blur(16px) saturate(1.35);
+  box-shadow:
+    0 14px 40px rgb(4 6 22 / 0.5),
+    0 0 36px rgb(255 170 80 / calc(0.05 + 0.1 * var(--sheen-warm))),
+    inset 0 1px 0 rgb(255 232 180 / 0.22),
+    inset 0 -1px 0 rgb(0 0 0 / 0.3);
+
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Once dragged, the card is placed with left/top (set in main.js). */
+.panel.placed {
+  bottom: auto;
+  transform: none;
+}
+.panel.dragging {
+  cursor: grabbing;
+  box-shadow:
+    0 22px 52px rgb(4 6 22 / 0.6),
+    0 0 40px rgb(255 170 80 / 0.16),
+    inset 0 1px 0 rgb(255 232 180 / 0.3);
+}
+.panel:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+/* Fine gold edge, brighter at the top-left and bottom-right corners. */
+.panel::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    155deg,
+    rgb(255 226 150 / 0.95),
+    rgb(240 200 106 / 0.2) 30%,
+    rgb(240 200 106 / 0.12) 65%,
+    rgb(255 226 150 / 0.6)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* The reflection: a soft pool of warm light plus a slim diagonal highlight.
+   Both ride on --sheen-x, so they slide across the glass as the island
+   turns, and glow in the colour of the shop that is passing behind. */
+.panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      46% 100% at var(--sheen-x) 0%,
+      rgb(var(--sheen-rgb) / calc(0.05 + 0.11 * var(--sheen-warm))),
+      transparent 72%
+    ),
+    linear-gradient(
+      108deg,
+      transparent calc(var(--sheen-x) - 16%),
+      rgb(255 240 210 / calc(0.02 + 0.04 * var(--sheen-warm))) calc(var(--sheen-x) - 4%),
+      rgb(255 248 230 / calc(0.04 + 0.07 * var(--sheen-warm))) var(--sheen-x),
+      transparent calc(var(--sheen-x) + 10%)
+    ),
+    linear-gradient(180deg, rgb(255 255 255 / 0.07), transparent 38%);
+}
+
+.panel > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Small grip hint, top centre. */
+.grip {
+  position: absolute !important;
+  top: 5px;
+  left: 50%;
+  display: grid;
+  grid-template-columns: repeat(6, 3px);
+  gap: 3px;
+  transform: translateX(-50%);
+  opacity: 0.4;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.grip i {
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.panel:hover .grip,
+.panel.dragging .grip,
+.panel:focus-visible .grip {
+  opacity: 0.9;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  gap: 0 22px;
+  align-items: stretch;
+}
+
+.card-main {
+  min-width: 0;
+}
+
+.kicker-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 5px;
+  padding-bottom: 4px;
+  background: linear-gradient(90deg, rgb(242 205 120 / 0.7), rgb(242 205 120 / 0.08) 90%) bottom / 100% 1px no-repeat;
+}
+.kicker {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.kicker::before {
+  content: "\2726";
+  margin-right: 0.55em;
+  letter-spacing: 0;
+  color: var(--flame);
+}
+.today {
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  color: var(--cream);
+  white-space: nowrap;
+}
+
+.headline {
+  margin: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 520;
+  font-size: 1.55rem;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  color: var(--gold);
+  text-shadow: 0 1px 10px rgb(255 170 70 / 0.28), 0 1px 2px rgb(0 0 0 / 0.5);
+}
+.target {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  color: var(--cream);
+}
+
+/* Four hanging gold-ringed ornaments, as in christmas-countdown. */
+.units {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 6px;
+  margin-top: 8px;
+  max-width: 24rem;
+}
+.units::before {
+  content: "";
+  grid-column: 1 / -1;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgb(242 205 120 / 0.9), transparent);
+}
+.unit {
+  min-width: 0;
+  text-align: center;
+}
+.swing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  animation: sway 6.5s ease-in-out infinite;
+}
+.unit:nth-child(3) .swing { animation-duration: 7.6s; }
+.unit:nth-child(4) .swing { animation-duration: 5.4s; }
+.unit:nth-child(5) .swing { animation-duration: 4.4s; }
+.string {
+  width: 1px;
+  height: 7px;
+  background: rgb(242 205 120 / 0.85);
+}
+.ball {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.3rem;
+  height: 3.3rem;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 24%, rgb(255 255 255 / 0.4), transparent 20%),
+    radial-gradient(circle at 50% 62%, #2c3a80, #121a46 78%);
+  box-shadow:
+    inset 0 0 0 1.5px #e8c46c,
+    inset 0 0 0 3px rgb(10 14 40 / 0.55),
+    inset 0 -9px 12px rgb(0 0 0 / 0.38),
+    0 0 14px rgb(255 175 80 / 0.22);
+}
+.ball::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  width: 0.62rem;
+  height: 0.34rem;
+  transform: translateX(-50%);
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(180deg, #ffe39a, #c99a3e);
+}
+.num {
+  font-family: var(--serif);
+  font-weight: 600;
+  font-size: 1.42rem;
+  line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--cream);
+  text-shadow: 0 0 10px rgb(255 190 100 / 0.55), 0 1px 1px rgb(0 0 0 / 0.6);
+}
+.unit-label {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.66rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* "You're off." replaces the ornaments once the moment has passed. */
+.off-title {
+  margin: 8px 0 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 560;
+  font-size: clamp(2rem, 6vw, 2.7rem);
+  line-height: 1;
+  color: var(--gold);
+  text-shadow: 0 0 22px rgb(255 170 70 / 0.4), 0 1px 2px rgb(0 0 0 / 0.5);
+}
+.off-note {
+  margin: 4px 0 0;
+  font-size: 0.86rem;
+  color: var(--cream);
+}
+
+/* One candle a day, lit up to today, with a star at the door. */
+.progress {
+  margin-top: 9px;
+}
+.candles {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  max-width: 24rem;
+  height: 17px;
+}
+.candle {
+  position: relative;
+  width: 5px;
+  height: 11px;
+  border-radius: 1.5px;
+  background: rgb(220 208 190 / 0.35);
+}
+.candle.lit {
+  background: linear-gradient(180deg, #fff4d6, #e8cf9e);
+}
+.candle.lit::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  width: 4px;
+  height: 6px;
+  margin-bottom: 1px;
+  transform: translateX(-50%);
+  border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%;
+  background: radial-gradient(circle at 50% 70%, #fff6c8, var(--flame) 70%);
+  box-shadow: 0 0 7px 1px rgb(255 179 71 / 0.75);
+  animation: flicker 1.6s ease-in-out infinite;
+}
+.candle:nth-child(odd).lit::before { animation-duration: 1.25s; }
+.candle:nth-child(3n).lit::before { animation-delay: -0.5s; }
+.door {
+  align-self: center;
+  font-size: 0.95rem;
+  line-height: 1;
+  color: rgb(220 208 190 / 0.45);
+}
+.door.lit {
+  color: var(--gold);
+  text-shadow: 0 0 10px rgb(255 190 90 / 0.8);
+}
+.progress-text {
+  margin: 5px 0 0;
+  font-size: 0.74rem;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+}
+.progress-text b {
+  font-weight: 600;
+  color: var(--gold);
+}
+
+/* Verse, on the right. */
+.card-verse {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding-left: 22px;
+  background: linear-gradient(180deg, transparent, rgb(242 205 120 / 0.5) 18%, rgb(242 205 120 / 0.5) 82%, transparent) left / 1px 100% no-repeat;
+}
+.verse-label {
+  margin: 0 0 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.verse-label .star {
+  margin-right: 0.5em;
+  color: var(--flame);
+  letter-spacing: 0;
+}
+.verse-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 9.6rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(242 205 120 / 0.45) transparent;
+}
+/* main.js adds .scrolls only when the verse is taller than its box, so a
+   finger can scroll it; otherwise the whole card stays draggable by touch. */
+.verse-scroll.scrolls {
+  touch-action: pan-y;
+}
+.verse {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 420;
+  font-size: 1.02rem;
+  line-height: 1.42;
+  color: var(--cream);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+}
+.verse.long {
+  font-size: 0.9rem;
+  line-height: 1.38;
+}
+.ref-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 7px 0 0;
+}
+.reference {
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+.reference::before {
+  content: "\2014\00a0";
+  color: var(--gold-deep);
+}
+.kjv {
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+@keyframes sway {
+  0%, 100% { transform: rotate(-1.4deg); }
+  50% { transform: rotate(1.4deg); }
+}
+@keyframes flicker {
+  0%, 100% { transform: translateX(-50%) scale(1, 1); opacity: 1; }
+  40% { transform: translateX(-50%) scale(0.88, 1.12); opacity: 0.85; }
+  70% { transform: translateX(-50%) scale(1.08, 0.94); opacity: 0.95; }
+}
+
+/* Phones: one column, tighter, and a smaller verse so the card stays low. */
+@media (max-width: 640px) {
+  .panel {
+    width: calc(100vw - 16px);
+    padding: 13px 14px 11px;
+    border-radius: 18px;
+  }
+  .card-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px 0;
+  }
+  .headline {
+    font-size: 1.2rem;
+  }
+  .target {
+    font-size: 0.78rem;
+  }
+  .units,
+  .candles {
+    max-width: none;
+  }
+  .ball {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+  .num {
+    font-size: 1.12rem;
+  }
+  .verse-label {
+    display: none;
+  }
+  .progress {
+    margin-top: 6px;
+  }
+  .card-verse {
+    padding-left: 0;
+    padding-top: 7px;
+    background: linear-gradient(90deg, transparent, rgb(242 205 120 / 0.5) 20%, rgb(242 205 120 / 0.5) 80%, transparent) top / 100% 1px no-repeat;
+  }
+  .verse-scroll {
+    max-height: 4.9rem;
+  }
+  .verse {
+    font-size: 0.95rem;
+    line-height: 1.38;
+  }
+  .verse.long {
+    font-size: 0.86rem;
+  }
+  .ref-row {
+    margin-top: 4px;
+  }
+}
+
+/* No backdrop-filter (older browsers), or the system asks for less
+   transparency: a solid dusk-blue card with the same look. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel {
+    background: linear-gradient(180deg, rgb(26 34 78 / 0.96), rgb(12 17 44 / 0.97));
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: linear-gradient(180deg, rgb(26 34 78 / 0.97), rgb(12 17 44 / 0.98));
+  }
+}
+
+/* Reduced motion: no swaying, no flicker, and the sheen stays where it is. */
+@media (prefers-reduced-motion: reduce) {
+  .swing,
+  .candle.lit::before {
+    animation: none;
+  }
+  .candle.lit::before {
+    transform: translateX(-50%);
+  }
+  .grip {
+    transition: none;
+  }
+}
