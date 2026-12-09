@@ -1,30 +1,42 @@
-# Christmas countdown island
+# Christmas countdown village
 
-A small floating island you can spin around in your browser, dressed for
-Christmas. Blender builds the 3D models, Three.js shows them on a web page,
-and a card along the bottom counts down to **December 17, 2026, 4:30 p.m.
-America/Toronto**. Each calendar day shows one public-domain King James verse,
-as ordinary HTML text so it stays sharp on a phone. After that moment the card
-stays on **You're off.**
+A floating low-poly island you can spin around in your browser, with a
+little Dickens high street on it at dusk. Blender builds the 3D models,
+Three.js shows them on a web page, and a card along the bottom counts down to
+**December 17, 2026, 4:30 p.m. America/Toronto**. Each calendar day shows one
+public-domain King James verse, as ordinary HTML text so it stays sharp on a
+phone. After that moment the card stays on **You're off.**
 
-The original island still spins. If your system asks for reduced motion, the
-spin, the bob, and the twinkling lights stop; you can still drag to look around.
+The village on the `dickens-village` branch brings the four shopfronts from
+christmas-countdown-2 (**Toys**, **Books**, the **Baker** and **Linen**) onto
+a bigger island as low-poly buildings, each facing outward so a different shop
+comes round as the island turns. A stone sidewalk rings the island in front of
+them. There are lamp posts, decorated trees and presents in the gaps, a big
+town tree in the middle, a snowman and sled, benches, the green chestnut cart
+with its vendor and his two children, and a handful of townsfolk (all standing
+still for now). Snow falls, the chimneys smoke, the windows and lamps glow, and
+the string lights twinkle.
+
+If your system asks for reduced motion, the spin, the bob, the twinkling, the
+snowfall and the smoke all stop (the snow and smoke stay on screen, just
+still); you can still drag to look around.
 
 Open the page (see [How to view it on a Mac](#how-to-view-it-on-a-mac) below)
 and drag to look around.
 
-![A low-poly island with a cottage, trees and clouds](preview.png)
+![A low-poly Dickens village at dusk on a floating snowy island](preview.png)
 
 ## What’s in this folder
 
 | File | What it is |
 | --- | --- |
-| `blender/build_island.py` | A Python script that Blender runs to *build* the island. |
-| `blender/build_christmas.py` | A Python script that builds the Christmas props (trees, presents, lights, and the rest). |
-| `island.glb` | The island model (the grass, rock, house, trees and clouds). |
-| `christmas.glb` | The Christmas props, loaded beside the island. |
-| `index.html` | The web page: sky, the reading card, and the hook-up to Three.js. |
-| `main.js` | Loads both models, lights the scene, spins the view, and updates the countdown. |
+| `blender/build_village.py` | The Blender script that builds the whole village and island. |
+| `blender/fonts/` | The sign lettering fonts (Cinzel, IM Fell English, Playfair Display SC; SIL Open Font License). |
+| `village.glb` | The village model the page loads (about 1.9 MB). |
+| `blender/build_island.py`, `blender/build_christmas.py` | The original island and Christmas-prop scripts. `build_village.py` reuses their helpers, so keep all three together. |
+| `island.glb`, `christmas.glb` | The original island and props. The page no longer loads them; they are kept for reference. |
+| `index.html` | The web page: dusk sky, the reading card, and the hook-up to Three.js. |
+| `main.js` | Loads the village, lights it for dusk, adds snow and chimney smoke, spins the view, and updates the countdown. |
 | `verses.js` | The vacation instant and one exact KJV verse for each day. |
 | `netlify.toml` | Tells Netlify this folder is a static site. Nothing here deploys on its own. |
 | `preview.png` | A still picture of the scene. |
@@ -34,32 +46,32 @@ You only need Blender if you want to rebuild or edit the model.
 
 ## How the pieces fit together
 
-1. **The Blender script** starts from an empty scene and constructs everything
-   with simple shapes: a faceted green top, a rocky underside that tapers to a
-   point, five trees (pines made of cones, round trees made of icosahedrons), a
-   little house with a pitched roof, a door, a window and a chimney, and two
-   puffy clouds. Each object has a clear name and a flat colour. When the
-   script finishes, it exports `island.glb`.
+1. **`blender/build_village.py`** starts from an empty scene and builds
+   everything from simple shapes with flat colours, in the same style as the
+   original island: the snowy island and its rock, the sidewalk and kerb, the
+   four shops (each with its own roof: a front gable for Toys, a Dutch
+   crow-stepped parapet for Books, a pitched roof with a dormer for the Baker,
+   a flat corniced roof for Linen), real lettered signs, wreaths, garlands and
+   string lights, the trees, presents, lamp posts, the chestnut cart and the
+   people. To keep phones fast it then joins every piece that shares a colour
+   into one mesh (set `MERGE_STATIC = False` to keep them separate), and
+   exports `village.glb`.
 
-2. **`island.glb`** is a glTF Binary file — a compact, standard format for 3D
-   on the web. You can open the same file in Blender, in a browser, or in many
-   other 3D tools. If you rebuild the script, this file is overwritten.
+2. **Named markers in the model** tell the page where things happen:
+   `Smoke_<Shop>_<n>` sits on top of each chimney pot (and the cart's stove
+   pipe), and `Glow_<name>` marks each lamp, shop window and the cart, where
+   the page adds a warm light. `Cloud1` to `Cloud4` bob on their own.
 
-3. **The Christmas script** builds a separate `christmas.glb` the same way:
-   two decorated trees, wrapped presents, a sled, a snowman, candy canes, a
-   wreath, stockings, lanterns, snow, and strings of lights. The page parents
-   that group to the island so it bobs and spins with it. The verse is not
-   painted onto a model; it is HTML text in the card.
+3. **The web page** loads Three.js from a CDN, then `village.glb`. It lights
+   the scene for dusk (a blue sky light, a cool moon that casts the shadows,
+   warm point lights at the markers), draws snowfall as soft points, sends
+   low-poly smoke puffs up from every chimney, twinkles any material whose
+   name starts with `Bulb`, and slowly auto-rotates the view (this pauses
+   while you drag). The card reads the clock in America/Toronto.
 
-4. **The web page** loads Three.js (a 3D library) from a CDN, then loads
-   `island.glb` and `christmas.glb`. It adds a warm sun with soft shadows, a
-   sky-coloured fill light, and a CSS gradient for the sky. The view slowly
-   auto-rotates (this pauses while you drag) and the island bobs gently; the
-   clouds bob on their own. The card reads the clock in America/Toronto.
-
-The colours and sizes live in a **SETTINGS** section at the top of
-`build_island.py`, so you can tweak a number, rerun the script, and refresh
-the page.
+The shop names, colours, window layouts and positions live in the `SHOPS`
+list near the middle of `build_village.py`, so you can tweak a number,
+rerun the script, and refresh the page.
 
 ## How to view it on a Mac
 
@@ -75,7 +87,7 @@ the page through `http://localhost`:
 2. Go to this folder. If it lives in your Sandbox, that is typically:
 
    ```bash
-   cd ~/Sandbox/lowpoly-island
+   cd ~/Sandbox/christmas-countdown-3
    ```
 
    (Use the real path if you put it somewhere else.)
@@ -98,57 +110,37 @@ If you have [Blender](https://www.blender.org/download/) installed (the free
 
 1. Open Blender and, if you like, delete the default cube.
 2. Choose **File → Import → glTF 2.0 (.glb/.gltf)**.
-3. Select `island.glb` in this folder.
+3. Select `village.glb` in this folder.
 
 You can orbit the island in the 3D Viewport the same way you would any other
 model. This is handy if you want to inspect an object’s name or move a tree
 by hand, then re-export. For repeatable changes, editing the script is
 usually easier.
 
-## How to rebuild the island from the script
+## How to rebuild the village from the script
 
-### From Terminal (handy once you are used to it)
-
-In this folder, on a Mac where Blender is in Applications:
+In this folder, on a Mac where Blender (4.2 or newer) is in Applications:
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b --python blender/build_island.py
+/Applications/Blender.app/Contents/MacOS/Blender -b --python blender/build_village.py
 ```
 
-The `-b` flag means “run in the background, no window.” It will print
-`Exported …/island.glb` when it is done. Refresh the browser page to see
+The `-b` flag means “run in the background, no window.” It prints
+`Exported …/village.glb` when it is done. Refresh the browser page to see
 the new model.
 
-The Christmas props are a second script, and they do not change the island:
+You can also open `blender/build_village.py` in Blender's **Scripting**
+workspace and click **Run Script**. It clears the scene first, so it is safe
+to run over and over.
 
-```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b --python blender/build_christmas.py
-```
+## Ideas for what to ask next
 
-### From Blender’s Scripting tab (handy while you experiment)
+- **Let the townsfolk walk** slowly round the sidewalk from shop to shop.
+- **Carollers** by the town tree, or a horse and carriage.
+- **A brighter or darker evening**, or a key to switch between dusk and
+  deep night.
+- **Sound**: soft carols or the crackle of the chestnut stove, off until you
+  tap it.
 
-1. Open Blender.
-2. Switch to the **Scripting** workspace (tab at the top).
-3. Choose **Open** and pick `blender/build_island.py`.
-4. Click **Run Script**.
-
-The script writes `island.glb` next to `index.html`. If you opened the
-`.py` file from this project, that path is detected automatically. It also
-clears the scene first, so it is safe to run over and over.
-
-## Ideas for what to ask Grok next
-
-Once you can view the island and have rebuilt it once, these make good
-follow-up requests:
-
-- **A little windmill** on the grass, with sails that slowly turn in the
-  browser.
-- **Night mode** — a darker sky, a moon, and a warm glow in the cottage
-  window, maybe with a key to switch between day and night.
-- **Water** around or under the island: a calm disc of sea, or a small
-  waterfall spilling off one edge.
-- **A stone path** from the door, or a tiny vegetable garden, so the house
-  feels lived in.
-
-You can also ask for smaller tweaks, like “make the roof blue” or “add a
-third cloud,” which is often just a short edit to the Blender script.
+Smaller tweaks, like “make the bookshop's door green” or “add a fifth lamp,”
+are usually a short edit to `SHOPS` or `main()` in `build_village.py`.

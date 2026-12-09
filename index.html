@@ -3,10 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1a2140" />
     <title>Christmas countdown</title>
     <meta
       name="description"
-      content="A spinning low-poly island dressed for Christmas, counting down to December 17 at 4:30 p.m. Toronto time, with one King James verse each day."
+      content="A spinning low-poly Dickens Christmas village at dusk, counting down to December 17 at 4:30 p.m. Toronto time, with one King James verse each day."
     />
     <link rel="icon" href="data:," />
     <style>
@@ -15,12 +16,16 @@
         margin: 0;
         height: 100%;
         overflow: hidden;
+        /* Dusk over the village: deep blue overhead, a last warm glow low down. */
         background: linear-gradient(
           to bottom,
-          #8ec4ea 0%,
-          #c5dff2 42%,
-          #eef3e8 100%
+          #141a38 0%,
+          #1f2850 38%,
+          #3a3c68 66%,
+          #8a5a6a 86%,
+          #d88a62 100%
         );
+        background-color: #1a2140;
         font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
         -webkit-text-size-adjust: 100%;
       }
@@ -132,10 +137,10 @@
         top: max(10px, env(safe-area-inset-top));
         right: 14px;
         margin: 0;
-        color: rgba(30, 42, 54, 0.55);
+        color: rgba(236, 228, 210, 0.7);
         font-size: 0.75rem;
         pointer-events: none;
-        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+        text-shadow: 0 1px 2px rgba(10, 12, 30, 0.6);
       }
 
       .sr-only {
