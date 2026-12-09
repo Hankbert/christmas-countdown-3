@@ -76,7 +76,7 @@ You only need Blender if you want to rebuild or edit the model.
 3. **Named markers in the model** tell the page where things happen:
    `Smoke_<Shop>_<n>` sits on top of each chimney pot (and the cart's stove
    pipe), and `Glow_<name>` marks each lamp, shop window and the cart, where
-   the page adds a warm light. `Cloud1` to `Cloud5` hang high above the rooftops and slowly circle the island.
+   the page adds a warm light. `Cloud1` to `Cloud5` drift in the sky above the village and slowly circle the island. They are placed so their bottoms just peek in along the top edge of the default desktop view.
 
 4. **The web page** loads Three.js from a CDN, then `village.glb`. It lights
    the scene for dusk (a blue sky light, a cool moon that casts the shadows,

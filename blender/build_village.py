@@ -1125,13 +1125,14 @@ def main() -> None:
         merge_static(island)
 
     # Big low-poly clouds, separate from the island so they drift on their own.
-    # They all hang high above the rooftops (the tallest thing is the town
-    # tree's star, about 4.8 up); the page slowly orbits them around the
-    # island, so none of them ever sits beside the island or crosses the street.
+    # Their heights are set so the bottoms just peek in along the top edge of
+    # the default desktop view (1600x900), well above the star and the roofs.
+    # On a phone they sit in the sky above the village. The page slowly
+    # orbits them around the island.
     cloud_mat = mat("Cloud", "#9aa3c4", 0.95, 0.35)
     for i, (r, ang, z, size) in enumerate([
-        (5.2, 0.5, 8.4, 2.5), (6.4, 1.9, 9.6, 2.2), (4.6, 3.2, 8.9, 2.7),
-        (6.0, 4.3, 9.9, 2.3), (5.4, 5.5, 8.6, 2.1),
+        (5.2, 0.5, 6.05, 2.5), (6.4, 1.9, 7.25, 2.2), (4.6, 3.2, 6.55, 2.7),
+        (6.0, 4.3, 7.55, 2.3), (5.4, 5.5, 6.25, 2.1),
     ]):
         c = isl.make_cloud(f"Cloud{i + 1}", polar(r, ang, z), size, cloud_mat)
         c.rotation_euler.z = rng.uniform(0, math.tau)
