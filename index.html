@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Low-poly island · Blender + Three.js</title>
+    <link rel="icon" href="data:," />
+    <style>
+      /* A soft sky behind the canvas. The 3D renderer is transparent, so
+         this CSS gradient shows through as the background. */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: linear-gradient(
+          to bottom,
+          #8ec4ea 0%,
+          #c5dff2 42%,
+          #eef3e8 100%
+        );
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .caption {
+        position: fixed;
+        left: 16px;
+        bottom: 14px;
+        margin: 0;
+        color: rgba(30, 42, 54, 0.72);
+        font-size: 13px;
+        letter-spacing: 0.01em;
+        pointer-events: none;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+      }
+
+      .hint {
+        position: fixed;
+        right: 16px;
+        bottom: 14px;
+        margin: 0;
+        color: rgba(30, 42, 54, 0.45);
+        font-size: 12px;
+        pointer-events: none;
+      }
+    </style>
+
+    <!-- Import maps let the browser load Three.js from a CDN, with no
+         build step (no npm, no bundler). Pinning 0.187.0 keeps the page
+         stable if a newer Three.js release changes something. -->
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module" src="./main.js"></script>
+  </head>
+  <body>
+    <p class="caption">Low-poly island · Blender + Three.js</p>
+    <p class="hint">Drag to orbit · scroll to zoom</p>
+  </body>
+</html>
