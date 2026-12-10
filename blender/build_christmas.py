@@ -319,7 +319,7 @@ def make_present(name, location, size, yaw, mat_wrap, mat_ribbon, parent):
     return root
 
 
-def make_christmas_tree(name, location, height, parent, mats, spots, light_count):
+def make_christmas_tree(name, location, height, parent, mats, spots, light_count, topper=True):
     root = new_empty(name, location)
     parent_to(root, parent)
 
@@ -408,7 +408,8 @@ def make_christmas_tree(name, location, height, parent, mats, spots, light_count
         parent_to(bulb, root)
 
     tip = max(center_z + depth / 2 for _, depth, center_z in cones)
-    make_star(f"{name}Star", (0.0, 0.0, tip + height * 0.02), height * 0.10, mats["star"], root)
+    if topper:
+        make_star(f"{name}Star", (0.0, 0.0, tip + height * 0.02), height * 0.10, mats["star"], root)
     return root
 
 

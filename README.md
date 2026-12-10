@@ -28,9 +28,9 @@ placed, a big town tree in the middle, a snowman and sled, benches, a few
 snow piles on the outer snow, the green chestnut cart with its vendor and his
 two children outside Fezziwig's Bakery, and a handful of townsfolk. One of
 them, the gentleman, strolls round the sidewalk and now and then stops to
-look at a shop window, the town tree, the chestnut cart or a snow pile. Above
-the village, the Star of Bethlehem shines in the sky over the town tree, with
-a soft halo and a faint shaft of light. Snow falls, the chimneys smoke, the
+look at a shop window, the town tree, the chestnut cart or a snow pile. The Star of Bethlehem is the topper on
+the town tree (the tree has no star of its own), with a soft halo and a gentle
+twinkle. Snow falls, the chimneys smoke, the
 windows and lamps glow, and the string lights twinkle.
 
 If your system asks for reduced motion, the spin, the bob, the twinkling, the
@@ -95,7 +95,7 @@ You only need Blender if you want to rebuild or edit the model.
    `Smoke_<Shop>_<n>` sits on top of each chimney pot (and the cart's stove
    pipe), and `Glow_<name>` marks each lamp, shop window and the cart, where
    the page adds a warm light. `Look_<thing>` marks the things the walking
-   gentleman may stop to look at. `BethlehemStar` is the star in the sky, and
+   gentleman may stop to look at. `BethlehemStar` is the Star of Bethlehem on top of the town tree, and
    the `Walker*` empties are the gentleman's pivots (body, legs, arms, head). `Cloud1` to `Cloud5` drift in the sky above the village and slowly circle the island. They are placed so their bottoms just peek in along the top edge of the default desktop view.
 
 4. **The web page** loads Three.js from a CDN, then `village.glb`. It lights

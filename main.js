@@ -338,36 +338,14 @@ loader.load(
 );
 
 // ---------------------------------------------------------------------------
-// The Star of Bethlehem. It floats on the island's axis above the town tree
-// and always turns to face the camera, so it never goes edge-on as the view
-// turns. A soft warm halo surrounds it and a faint shaft of light falls
-// toward the town tree. It twinkles gently; with reduced motion it is steady.
+// The Star of Bethlehem, now the topper of the town tree (it used to float
+// high in the sky above it). It always turns to face the camera, so it never
+// goes edge-on as the view turns. A soft warm halo surrounds it. It twinkles
+// gently; with reduced motion it is steady. The old long shaft of light down
+// toward the tree was dropped: sitting on the tree, it looked like a spike.
 // ---------------------------------------------------------------------------
 
 let bethlehem = null;
-
-function shaftTexture() {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 256;
-  const ctx = c.getContext("2d");
-  const v = ctx.createLinearGradient(0, 0, 0, 256);
-  v.addColorStop(0, "rgba(255,236,190,0.55)");
-  v.addColorStop(1, "rgba(255,220,160,0)");
-  ctx.fillStyle = v;
-  ctx.fillRect(0, 0, 64, 256);
-  // Fade the sides so the shaft has soft edges.
-  const h = ctx.createLinearGradient(0, 0, 64, 0);
-  h.addColorStop(0, "rgba(0,0,0,1)");
-  h.addColorStop(0.5, "rgba(0,0,0,0)");
-  h.addColorStop(1, "rgba(0,0,0,1)");
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.fillStyle = h;
-  ctx.fillRect(0, 0, 64, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 function setupBethlehemStar(root) {
   const star = root.getObjectByName("BethlehemStar");
@@ -392,25 +370,11 @@ function setupBethlehemStar(root) {
     blending: THREE.AdditiveBlending,
     fog: false,
   }));
-  halo.scale.setScalar(2.0);
+  halo.scale.setScalar(1.7);
   halo.name = "BethlehemHalo";
   star.add(halo);
 
-  const shaft = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: shaftTexture(),
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    opacity: 0.32,
-    fog: false,
-  }));
-  shaft.scale.set(0.55, 1.5, 1);
-  shaft.center.set(0.5, 1.0); // hangs below the star
-  shaft.position.set(0, -0.2, 0);
-  shaft.name = "BethlehemShaft";
-  star.add(shaft);
-
-  bethlehem = { star, mats, halo, shaft, baseHalo: 2.0 };
+  bethlehem = { star, mats, halo, baseHalo: 1.7 };
 }
 
 const _starPos = new THREE.Vector3();

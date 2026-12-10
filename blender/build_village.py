@@ -1038,9 +1038,9 @@ def snowy_round_tree(name, loc, height, island):
     return root
 
 
-def xmas_tree(name, loc, height, island, lights):
+def xmas_tree(name, loc, height, island, lights, topper=True):
     spots = [(0.3 + 0.06 * (i % 5), i * 2.39996) for i in range(int(lights * 0.8))]
-    return xmas.make_christmas_tree(name, loc, height, island, xmas_mats(), spots, lights)
+    return xmas.make_christmas_tree(name, loc, height, island, xmas_mats(), spots, lights, topper=topper)
 
 
 def presents(prefix, centre, island, count=4, spread=0.42):
@@ -1287,14 +1287,19 @@ def snow_pile(name, loc, size, parent, spin=0.0):
 
 
 # ---------------------------------------------------------------------------
-# The Star of Bethlehem, shining in the sky over the village. It sits on the
-# island's central axis (straight above the town tree), so it stays in the
-# middle of the sky as the view turns. It is built facing the starting
-# camera. The page makes it twinkle and gives it a soft halo.
+# The Star of Bethlehem, the topper of the town tree. It sits on the
+# island's central axis, so it stays in the middle as the view turns. It is
+# built facing the starting camera. The page turns it to face the camera,
+# makes it twinkle and gives it a soft halo.
 # ---------------------------------------------------------------------------
 
-BETHLEHEM_Z = 4.62
-BETHLEHEM_RADIUS = 0.32
+# Placed on the tip of the town tree. The tree is 4.2 tall and its top cone
+# comes to a point at 0.92 * 4.2 = 3.864. The star's lowest point reaches down
+# by BETHLEHEM_RADIUS, so the centre is set a little above the tip so the
+# bottom point just meets the tip (the old topper sat the same way).
+TOWN_TREE_TIP = 0.92 * 4.2
+BETHLEHEM_RADIUS = 0.37
+BETHLEHEM_Z = TOWN_TREE_TIP + BETHLEHEM_RADIUS - 0.10
 BETHLEHEM_FACING = math.atan2(-5.1, 4.85)  # toward the starting camera (blender angle)
 
 
@@ -1434,7 +1439,9 @@ def main() -> None:
 
     # The big tree in the courtyard between the shops, tall enough to show
     # over the roofs from every side.
-    xmas_tree("TownTree", (0, 0, 0), 4.2, island, 34)
+    # The town tree has no star of its own: the Star of Bethlehem sits on its
+    # tip instead (see bethlehem_star).
+    xmas_tree("TownTree", (0, 0, 0), 4.2, island, 34, topper=False)
     presents("TownGift", (0, 0), island, count=6, spread=0.9)
 
     # In each gap between shops: a lamp at the kerb, a decorated tree and presents.
