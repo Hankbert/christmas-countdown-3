@@ -33,6 +33,7 @@ faces countdown-2 used for its signs.
 
 from __future__ import annotations
 
+import json
 import math
 import random
 import sys
@@ -66,14 +67,21 @@ RANDOM_SEED = 1843  # the year A Christmas Carol came out
 
 ISLAND_SIDES = 18
 ISLAND_RADIUS = 5.25
+# Six buildings need more room than four: the village ring (shops, sidewalk,
+# kerb) moves outward by RING_SHIFT, and the island grows by ISLAND_SCALE so
+# the snowy rim outside the kerb keeps its width. The island keeps its
+# irregular outline (same random pattern, just bigger).
+RING_SHIFT = 0.95
+ISLAND_SCALE = 1.12
+ISLAND_RADIUS *= ISLAND_SCALE
 GROUND_THICKNESS = 0.34
 ROCK_TIP_Z = -5.4
 
-SHOP_FRONT_R = 2.75      # distance from the centre to each shopfront
+SHOP_FRONT_R = 2.75 + RING_SHIFT      # distance from the centre to each shopfront
 SHOP_DEPTH = 1.45
-SIDEWALK_IN = 2.70
-SIDEWALK_OUT = 3.72
-KERB_OUT = 3.84
+SIDEWALK_IN = 2.70 + RING_SHIFT
+SIDEWALK_OUT = 3.72 + RING_SHIFT
+KERB_OUT = 3.84 + RING_SHIFT
 
 # Join every static piece that shares a material into one mesh before export.
 # This keeps the page fast on a phone (a few dozen draw calls instead of
@@ -517,13 +525,85 @@ def door(g, name, spec):
     wreath(g, f"{name}Wreath", x, h * 0.66, y=-0.09)
 
 
+# ---------------------------------------------------------------------------
+# Cinzel lettering. Cinzel's letters are built from overlapping outline
+# pieces, and Blender's curve fill drops whole letters (the old BAKER sign
+# lost its B). The two lines of the bakery sign were therefore turned into
+# meshes ahead of time (glyph outlines read with fontTools, overlapping
+# pieces united with shapely, triangulated) and saved in
+# blender/sign_cinzel_bakery.json, so rebuilding needs only Blender.
+# Coordinates are in font em units, centred on each line.
+# ---------------------------------------------------------------------------
+
+_BAKED_SIGNS: dict = {}
+
+
+def baked_sign(line):
+    if not _BAKED_SIGNS:
+        with open(HERE / "sign_cinzel_bakery.json", encoding="utf-8") as fh:
+            _BAKED_SIGNS.update(json.load(fh))
+    return _BAKED_SIGNS[line]
+
+
+def text_union(parent, name, body, loc, size, material, font_file=None, spacing=1.0):
+    data = baked_sign(body)
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([(x * size, y * size, 0.0) for x, y in data["verts"]], [], data["faces"])
+    mesh.update()
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bm.normal_update()
+    back = [f for f in bm.faces if f.normal.z < 0]
+    if back:
+        bmesh.ops.reverse_faces(bm, faces=back)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(material)
+    for poly in mesh.polygons:
+        poly.use_smooth = False
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.location = loc
+    obj.rotation_euler = (math.pi / 2, 0, 0)
+    parent_to(obj, parent)
+    return obj
+
+
+def sign_lines(spec):
+    sign = spec["sign"]
+    return list(sign) if isinstance(sign, (list, tuple)) else [sign]
+
+
+def sign_text(g, name, spec, loc, size):
+    """Lettering for a sign, one or two lines, centred on loc."""
+    lines = sign_lines(spec)
+    if spec.get("union_text"):
+        make = text_union
+    else:
+        make = None
+    n = len(lines)
+    step = spec.get("line_step", size * 1.25)
+    out = []
+    for k, line in enumerate(lines):
+        z = loc[2] + (n - 1) * step / 2 - k * step
+        pos = (loc[0], loc[1], z)
+        if make:
+            out.append(make(g, f"{name}L{k}" if n > 1 else name, line, pos, size, M("sign_gold"), spec["font"],
+                            spacing=spec.get("spacing", 1.0)))
+        else:
+            out.append(text(g, f"{name}L{k}" if n > 1 else name, line, pos, size, M("sign_gold"), spec["font"],
+                            spacing=spec.get("spacing", 1.0)))
+    return out
+
+
 def fascia(g, name, spec, z, width):
     """The shop sign: dark board, gold rule top and bottom, raised gold lettering."""
-    box(g, f"{name}Board", (width, 0.06, 0.24), (spec["sign_x"], -0.06, z), M("board"))
-    box(g, f"{name}RuleT", (width + 0.04, 0.07, 0.022), (spec["sign_x"], -0.065, z + 0.11), M("sign_gold"))
-    box(g, f"{name}RuleB", (width + 0.04, 0.07, 0.022), (spec["sign_x"], -0.065, z - 0.11), M("sign_gold"))
-    text(g, f"Sign{spec['name']}", spec["sign"], (spec["sign_x"], -0.092, z),
-         spec["sign_size"], M("sign_gold"), spec["font"], spacing=spec.get("spacing", 1.0))
+    lines = len(sign_lines(spec))
+    bh = 0.24 if lines == 1 else spec.get("board_h", 0.24 + 0.2 * (lines - 1))
+    box(g, f"{name}Board", (width, 0.06, bh), (spec["sign_x"], -0.06, z), M("board"))
+    box(g, f"{name}RuleT", (width + 0.04, 0.07, 0.022), (spec["sign_x"], -0.065, z + bh / 2 - 0.01), M("sign_gold"))
+    box(g, f"{name}RuleB", (width + 0.04, 0.07, 0.022), (spec["sign_x"], -0.065, z - bh / 2 + 0.01), M("sign_gold"))
+    sign_text(g, f"Sign{spec['name']}", spec, (spec["sign_x"], -0.092, z), spec["sign_size"])
 
 
 def eave_lights(g, name, width, z, y=-0.08, step=0.16):
@@ -617,6 +697,87 @@ def build_shop(spec, theta, island):
             box(g, f"{name}Awn{k}", (span / stripes + 0.005, 0.42, 0.03), (sx, -0.2, y_top - 0.1), col, rot=(-0.45, 0, 0))
             box(g, f"{name}AwnFlap{k}", (span / stripes * 0.8, 0.02, 0.08), (sx, -0.39, y_top - 0.25), col)
         box(g, f"{name}AwnSnow", (span, 0.36, 0.03), (wx, -0.19, y_top - 0.07), M("snow"), rot=(-0.45, 0, 0))
+    elif front == "crookedbow":
+        # A bowed shop window set a little askew, like an old house that has
+        # settled: three glass facets around a bay that juts onto the pavement,
+        # packed with oddities.
+        tilt = 0.06
+        bg = new_empty(f"{name}Bow", (wx, 0.0, 0.0))
+        bg.rotation_euler.z = -tilt
+        parent_to(bg, g)
+        facets = 3
+        proj = 0.34
+        bw_ = ww + 0.1
+        # base and cap of the bay
+        box(bg, f"{name}BowBase", (bw_ + 0.1, proj + 0.06, 0.12), (0, -proj / 2 + 0.02, wb - 0.04), trim)
+        box(bg, f"{name}BowTop", (bw_ + 0.14, proj + 0.1, 0.08), (0, -proj / 2 + 0.02, wb + wh + 0.06), trim)
+        box(bg, f"{name}BowSnow", (bw_ + 0.16, proj + 0.12, 0.035), (0, -proj / 2 + 0.02, wb + wh + 0.12), M("snow"))
+        # three facets: left angled, middle flat, right angled
+        fw = bw_ * 0.36
+        plan = [(-1, 0.5), (0, 0.0), (1, -0.5)]
+        for k, (side, ang) in enumerate(plan):
+            fx = side * bw_ * 0.34
+            fy = -proj if side == 0 else -proj * 0.62
+            box(bg, f"{name}Facet{k}", (fw, 0.025, wh - 0.04), (fx, fy, wc), window_mat(spec["glow"]), rot=(0, 0, ang))
+            for e in (-1, 1):
+                px = fx + e * math.cos(ang) * fw / 2
+                py = fy - e * math.sin(ang) * fw / 2
+                box(bg, f"{name}FacetPost{k}{e}", (0.045, 0.05, wh), (px, py, wc), M("dark_wood"))
+            box(bg, f"{name}FacetRail{k}", (fw, 0.03, 0.022), (fx, fy - 0.012, wb + wh * 0.3), M("dark_wood"))
+        # oddities in the bow: a globe, a suit of armour, jars, a clock and
+        # stacked books, standing in front of the glowing glass so they read
+        # as dark shapes against the light, like the goods in the other shops.
+        odd_y = -proj - 0.035
+        base = wb + 0.03
+        shelf = mat("OddShelf", "#5a3c26")
+        box(bg, f"{name}OddShelf", (bw_ * 0.92, 0.12, 0.025), (0, odd_y + 0.04, base), shelf)
+        ico(bg, f"{name}Globe", 0.1, (-0.5, odd_y, base + 0.17), mat("OddGlobe", "#3f6f8f"), sub=1)
+        cyl(bg, f"{name}GlobeStand", 0.015, 0.07, (-0.5, odd_y, base + 0.04), M("gold"), vertices=6)
+        steel = mat("OddSteel", "#7d848e")
+        box(bg, f"{name}ArmourLegs", (0.1, 0.06, 0.1), (-0.22, odd_y, base + 0.05), steel)
+        box(bg, f"{name}ArmourBody", (0.15, 0.07, 0.18), (-0.22, odd_y, base + 0.19), steel)
+        box(bg, f"{name}ArmourHelm", (0.09, 0.07, 0.09), (-0.22, odd_y, base + 0.33), steel)
+        for side in (-1, 1):
+            box(bg, f"{name}ArmourArm{side}", (0.035, 0.05, 0.14), (-0.22 + side * 0.095, odd_y, base + 0.19), steel)
+        for k, (jx, jh, col) in enumerate([(0.0, 0.14, "#4f7a3e"), (0.12, 0.1, "#9a6230"), (0.23, 0.18, "#7a3a5e")]):
+            cyl(bg, f"{name}Jar{k}", 0.045, jh, (jx, odd_y, base + jh / 2), mat(f"OddJar{k}", col), vertices=6)
+            cyl(bg, f"{name}JarLid{k}", 0.03, 0.02, (jx, odd_y, base + jh + 0.01), M("gold"), vertices=6)
+        box(bg, f"{name}ClockCase", (0.17, 0.07, 0.46), (0.5, odd_y + 0.02, base + 0.23), M("dark_wood"))
+        cyl(bg, f"{name}Clock", 0.065, 0.02, (0.5, odd_y - 0.025, base + 0.37), mat("OddClock", "#f1e3bd"),
+            vertices=8, rot=(math.pi / 2, 0, 0))
+        for k, (bw2, col) in enumerate([(0.2, "#8e2a3a"), (0.18, "#24304a"), (0.21, "#1f4a38")]):
+            box(bg, f"{name}BookStack{k}", (bw2, 0.08, 0.035), (0.3, odd_y, base + 0.02 + k * 0.037),
+                mat(f"OddBook{k}", col))
+
+    elif front == "halftimber":
+        # Half-timbering: dark oak beams across the plaster, and a wide arched
+        # stable doorway beside the shop window, a hint of the stable.
+        beam = M("dark_wood")
+        top = spec["course"]
+        for z in (top + 0.04, h - 0.08):
+            box(g, f"{name}BeamH{int(z * 100)}", (w - 0.1, 0.03, 0.05), (0, -0.012, z), beam)
+        for k, bx in enumerate([-w / 2 + 0.12, -0.45, 0.45, w / 2 - 0.12]):
+            box(g, f"{name}BeamV{k}", (0.05, 0.03, h - top - 0.1), (bx, -0.012, (top + h) / 2), beam)
+        for k, (bx, ang) in enumerate([(-0.95, 0.7), (-0.2, -0.7), (0.75, 0.7), (1.05, -0.7)]):
+            box(g, f"{name}Brace{k}", (0.04, 0.03, 0.42), (bx, -0.014, h - 0.28), beam, rot=(0, ang, 0))
+        # ground-floor timbers either side of the openings
+        for k, bx in enumerate([-w / 2 + 0.08, w / 2 - 0.08]):
+            box(g, f"{name}PostG{k}", (0.06, 0.03, top - 0.1), (bx, -0.012, (top - 0.1) / 2 + 0.05), beam)
+        # stable doorway on the right: an arched opening of warm light with a
+        # pair of half-open timber stable doors
+        sx_, sw_, sh_ = 0.92, 0.5, 0.82
+        box(g, f"{name}StableFrame", (sw_ + 0.1, 0.05, sh_ + 0.04), (sx_, -0.015, sh_ / 2), beam)
+        box(g, f"{name}StableGlow", (sw_, 0.03, sh_ - 0.06), (sx_, -0.03, (sh_ - 0.06) / 2), window_mat("#ffb35c"))
+        for k, inset in enumerate([0.16, 0.1, 0.05]):
+            for side in (-1, 1):
+                box(g, f"{name}StableArch{k}{side}", (inset, 0.05, 0.06),
+                    (sx_ + side * (sw_ / 2 - inset / 2), -0.035, sh_ - 0.04 - k * 0.06), beam)
+        box(g, f"{name}StableDoorL", (sw_ * 0.42, 0.03, 0.42), (sx_ - sw_ * 0.27, -0.05, 0.21),
+            mat("StableDoor", "#6b4a2c"))
+        box(g, f"{name}StableDoorR", (sw_ * 0.42, 0.03, 0.42), (sx_ + sw_ * 0.27, -0.05, 0.21),
+            mat("StableDoor", "#6b4a2c"))
+        box(g, f"{name}StableRail", (sw_, 0.035, 0.03), (sx_, -0.055, 0.42), beam)
+        box(g, f"{name}Straw", (sw_ * 0.7, 0.16, 0.03), (sx_, -0.1, 0.015), mat("Straw", "#d8b25a"))
     elif front == "arch":
         # Stepped brick arch over the window, the way countdown-2 drew it.
         for k, inset in enumerate([0.24, 0.16, 0.1, 0.05]):
@@ -638,23 +799,27 @@ def build_shop(spec, theta, island):
     # Sign.
     if spec.get("hang"):
         hx, hz = spec["hang"]
-        box(g, f"{name}Bracket", (0.04, 0.42, 0.04), (hx, -0.2, hz + 0.3), M("iron"))
-        box(g, f"{name}BracketBrace", (0.03, 0.3, 0.03), (hx, -0.12, hz + 0.18), M("iron"), rot=(0.7, 0, 0))
+        bw = spec.get("hang_w", 0.56)
+        bh = spec.get("hang_h", 0.36)
+        box(g, f"{name}Bracket", (0.04, 0.42, 0.04), (hx, -0.2, hz + bh / 2 + 0.12), M("iron"))
+        box(g, f"{name}BracketBrace", (0.03, 0.3, 0.03), (hx, -0.12, hz + bh / 2), M("iron"), rot=(0.7, 0, 0))
         for side in (-1, 1):
-            box(g, f"{name}Chain{side}", (0.012, 0.012, 0.1), (hx + side * 0.22, -0.38, hz + 0.24), M("iron"))
-        box(g, f"{name}HangBoard", (0.56, 0.05, 0.36), (hx, -0.38, hz), M("board"))
-        box(g, f"{name}HangRule", (0.6, 0.06, 0.03), (hx, -0.38, hz + 0.17), M("sign_gold"))
-        box(g, f"{name}HangRuleB", (0.6, 0.06, 0.03), (hx, -0.38, hz - 0.17), M("sign_gold"))
+            box(g, f"{name}Chain{side}", (0.012, 0.012, 0.1), (hx + side * bw * 0.38, -0.38, hz + bh / 2 + 0.06), M("iron"))
+        box(g, f"{name}HangBoard", (bw, 0.05, bh), (hx, -0.38, hz), M("board"))
+        box(g, f"{name}HangRule", (bw + 0.04, 0.06, 0.03), (hx, -0.38, hz + bh / 2 - 0.01), M("sign_gold"))
+        box(g, f"{name}HangRuleB", (bw + 0.04, 0.06, 0.03), (hx, -0.38, hz - bh / 2 + 0.01), M("sign_gold"))
         spec = dict(spec, sign_x=hx)
-        text(g, f"Sign{name}", spec["sign"], (hx, -0.412, hz), spec["sign_size"], M("sign_gold"), spec["font"],
-             spacing=spec.get("spacing", 1.0))
+        sign_text(g, f"Sign{name}", spec, (hx, -0.412, hz), spec["sign_size"])
         # The other face of the hanging board, so it reads from behind as well.
-        back = text(g, f"Sign{name}Back", spec["sign"], (hx, -0.348, hz), spec["sign_size"], M("sign_gold"), spec["font"],
-                    spacing=spec.get("spacing", 1.0))
-        back.rotation_euler = (math.pi / 2, 0, math.pi)
+        # (Two-line boards are read from the front; the back gets the same lines mirrored.)
+        for k, obj in enumerate(sign_text(g, f"Sign{name}Back", spec, (hx, -0.348, hz), spec["sign_size"])):
+            obj.rotation_euler = (math.pi / 2, 0, math.pi)
     else:
         fascia(g, f"{name}Fascia", spec, spec["sign_z"], spec["sign_w"])
-    garland(g, f"{name}Garland", wx - ww / 2, wx + ww / 2, wb + wh + 0.02, y=-0.12 if front != "bow" else -0.25)
+    # Two-line sign boards hang lower, so the garland over the window is
+    # dropped a little to keep every letter clear.
+    gz = wb + wh + 0.02 - (0.1 if len(sign_lines(spec)) > 1 and not spec.get("hang") else 0.0)
+    garland(g, f"{name}Garland", wx - ww / 2, wx + ww / 2, gz, y=-0.12 if front not in ("bow", "crookedbow") else -0.3)
 
     # Roof and chimneys.
     roof = spec["roof"]
@@ -695,6 +860,17 @@ def build_shop(spec, theta, island):
         eave_lights(g, f"{name}Eave", w, h - 0.14)
         roof_top = h + 0.2
         stacks = [(x, D * 0.5) for x in spec["chimneys"]]
+    elif roof == "crooked":
+        # A sagging, lopsided pitched roof with a crooked chimney.
+        rg = new_empty(f"{name}RoofGroup", (0, 0, h))
+        rg.rotation_euler.y = -0.06
+        parent_to(rg, g)
+        prism(rg, f"{name}RoofCore", w, D, 0.8, (0, D / 2, 0), brick, ridge="x")
+        slab_roof(rg, f"{name}Roof", w, D, 0.8, (0, D / 2, 0), roof_mat, M("snow"), ridge="x", overhang=0.14)
+        box(g, f"{name}Cornice", (w + 0.22, 0.16, 0.09), (0, -0.05, h - 0.03), trim, rot=(0, 0.05, 0))
+        eave_lights(g, f"{name}Eave", w + 0.1, h - 0.08, y=-0.14)
+        roof_top = h + 0.4
+        stacks = [(x, D * 0.5) for x in spec["chimneys"]]
     else:  # "pitch": ridge across the front, with a dormer
         prism(g, f"{name}RoofCore", w, D, 0.8, (0, D / 2, h), brick, ridge="x")
         slab_roof(g, f"{name}Roof", w, D, 0.8, (0, D / 2, h), roof_mat, M("snow"), ridge="x", overhang=0.12)
@@ -725,55 +901,97 @@ def build_shop(spec, theta, island):
 
 SHOPS = [
     dict(
-        name="Toys", sign="TOYS", font="cinzel-700.ttf", sign_size=0.2, spacing=1.15,
+        name="Toys", sign=["Caleb Plummer,", "Toy Maker"], font="sancreek-400.ttf", sign_size=0.15, spacing=1.0,
+        line_step=0.19, board_h=0.42,
         width=2.55, height=2.15, brick="#c45a3c", quoin="#9a4430", cornice="#f3e6d2",
         glow="#ffb067", door_color="#4a3018", door=dict(x=0.88, w=0.36, h=0.86),
         win=dict(x=-0.28, w=1.45, h=0.92, bottom=0.26), mullions=3, front="bow",
-        course=1.36, sign_z=1.5, sign_w=1.1, sign_x=-0.28,
+        course=1.36, sign_z=1.44, sign_w=1.7, sign_x=0.0,
         sashes=[-0.72, 0.0, 0.72], sash_z=1.82, sash_w=0.3, sash_h=0.34,
         roof="gable", roof_color="#4a2c28", chimneys=[-0.7, 0.75],
         goods=[(-0.55, 0.18, 0.22, "#1f8a4c"), (-0.32, 0.12, 0.34, "#f2c14b"), (-0.1, 0.2, 0.16, "#c4233a"),
                (0.12, 0.1, 0.4, "#2a6adf"), (0.34, 0.16, 0.24, "#f7f1e6"), (0.54, 0.14, 0.18, "#8e1534")],
     ),
     dict(
-        name="Books", sign="BOOKS", font="playfair-sc-700.ttf", sign_size=0.19, spacing=1.08,
+        name="Books", sign=["Mr. Brownlow's", "Books"], font="playfair-sc-700.ttf", sign_size=0.15, spacing=1.05,
+        line_step=0.15, board_h=0.32,
         width=2.55, height=1.95, brick="#e4c8a4", quoin="#c4a888", cornice="#24304a",
         glow="#ffd7a1", door_color="#4a3018", door=dict(x=-0.9, w=0.36, h=0.88),
         win=dict(x=0.25, w=1.4, h=0.86, bottom=0.28), mullions=4, front="timber",
-        course=1.38, sign_z=1.36, sign_w=1.12, sign_x=0.25,
-        sashes=[-0.88, -0.44, 0.0, 0.44, 0.88], sash_z=1.68, sash_w=0.2, sash_h=0.24,
+        course=1.38, sign_z=1.47, sign_w=1.55, sign_x=0.1,
+        sashes=[-0.88, -0.44, 0.0, 0.44, 0.88], sash_z=1.8, sash_w=0.2, sash_h=0.24,
         roof="stepped", roof_color="#3a3a44", chimneys=[0.6],
         goods=[(-0.5, 0.06, 0.3, "#8e2a3a"), (-0.43, 0.06, 0.26, "#24304a"), (-0.36, 0.06, 0.32, "#1f4a38"),
                (-0.1, 0.32, 0.06, "#e7d3bc"), (-0.1, 0.28, 0.06, "#8e2a3a"), (0.18, 0.14, 0.2, "#2a6adf"),
                (0.4, 0.06, 0.28, "#f2c14b"), (0.47, 0.06, 0.34, "#8e2a3a")],
     ),
     dict(
-        name="Baker", sign="BAKER", font="playfair-sc-700.ttf", sign_size=0.13, spacing=1.05,
+        name="Bakery", sign=["Fezziwig's", "Bakery"], font="cinzel-700.ttf", sign_size=0.17, spacing=1.0,
+        union_text=True, line_step=0.2, board_h=0.44,
         width=2.55, height=2.2, brick="#d48448", quoin="#b0602e", cornice="#e7d3bc",
         glow="#ffb15a", door_color="#4a2818", door=dict(x=0.78, w=0.42, h=0.92),
         win=dict(x=-0.38, w=1.0, h=0.92, bottom=0.26), mullions=2, front="arch",
-        course=1.4, hang=(0.8, 1.62),
+        course=1.4, sign_z=1.42, sign_w=1.55, sign_x=-0.1,
         sashes=[-0.8, -0.18, 0.44], sash_z=1.78, sash_w=0.3, sash_h=0.38,
         roof="pitch", roof_color="#6a4030", chimneys=[-0.75, 0.8], dormer_x=-0.15,
         goods=[(-0.32, 0.18, 0.08, "#e0b172"), (-0.12, 0.14, 0.06, "#c4864a"), (0.08, 0.14, 0.18, "#fff6df"),
                (0.28, 0.1, 0.07, "#d7a05a"), (0.38, 0.08, 0.06, "#e8c090")],
     ),
     dict(
-        name="Linen", sign="Linen", font="imfell-400.ttf", sign_size=0.24, spacing=1.0,
+        name="Linen", sign=["Pumblechook & Co.,", "Linen Drapers"], font="pinyon-400.ttf", sign_size=0.27, spacing=1.0,
+        line_step=0.2, board_h=0.44,
         width=2.55, height=1.8, brick="#8a8682", quoin="#6e6a66", cornice="#e7e0d4",
         glow="#ffc98a", door_color="#3a342c", door=dict(x=-0.9, w=0.38, h=0.84),
         win=dict(x=0.26, w=1.3, h=0.78, bottom=0.3), mullions=3, front="awning",
-        course=1.36, sign_z=1.5, sign_w=1.0, sign_x=0.26,
-        sashes=[-0.7, 0.05, 0.8], sash_z=1.5, sash_w=0.28, sash_h=0.3,
+        course=1.36, sign_z=1.38, sign_w=1.75, sign_x=0.0,
+        sashes=[-0.85, 0.85], sash_z=1.56, sash_w=0.26, sash_h=0.26,
         roof="flat", chimneys=[-0.4],
         goods=[(-0.45, 0.22, 0.12, "#f7f1e6"), (-0.45, 0.2, 0.2, "#d5e4f4"), (-0.15, 0.22, 0.16, "#f2c14b"),
                (0.12, 0.22, 0.22, "#f4e4ee"), (0.42, 0.14, 0.46, "#f7e6ef")],
+    ),
+    dict(
+        # The Old Curiosity Shop: a crooked old house with a bowed shop window
+        # crammed with oddities (a globe, a suit of armour, jars, clocks).
+        name="Curiosity", sign=["The Old", "Curiosity Shop"], font="imfell-400.ttf", sign_size=0.19, spacing=1.0,
+        line_step=0.21, board_h=0.46,
+        width=2.55, height=2.05, brick="#6f5a48", quoin="#55432f", cornice="#cdbfa6",
+        glow="#ffc27a", door_color="#2f4a3a", door=dict(x=0.86, w=0.36, h=0.84),
+        win=dict(x=-0.3, w=1.4, h=0.86, bottom=0.28), mullions=4, front="crookedbow",
+        course=1.34, sign_z=1.52, sign_w=1.7, sign_x=0.0,
+        sashes=[-0.78, 0.72], sash_z=1.74, sash_w=0.28, sash_h=0.32,
+        roof="crooked", roof_color="#3e3230", chimneys=[-0.85],
+        goods=[],
+    ),
+    dict(
+        # The Star & Manger Inn: half-timbered, with a hanging sign and a wide
+        # arched stable doorway beside the front door.
+        name="Inn", sign=["The Star &", "Manger Inn"], font="unifraktur-400.ttf", sign_size=0.2, spacing=1.0,
+        line_step=0.22,
+        width=2.55, height=2.1, brick="#e8dcc4", quoin="#5a3e2a", cornice="#5a3e2a",
+        glow="#ffbe72", door_color="#5a2c22", door=dict(x=-0.92, w=0.34, h=0.86),
+        win=dict(x=-0.15, w=0.72, h=0.8, bottom=0.28), mullions=2, front="halftimber",
+        course=1.34, hang=(0.98, 1.5), hang_w=0.86, hang_h=0.56,
+        sashes=[-0.8, -0.15, 0.55], sash_z=1.78, sash_w=0.28, sash_h=0.32,
+        roof="pitch", roof_color="#4a3028", chimneys=[-0.8, 0.8], dormer_x=0.2,
+        goods=[],
     ),
 ]
 
 # Shops sit at these angles (radians, counter-clockwise from +X). The page's
 # starting camera looks from about -45 degrees, so the toy shop greets you.
-SHOP_ANGLES = {"Toys": -math.pi / 4, "Books": math.pi / 4, "Baker": 3 * math.pi / 4, "Linen": -3 * math.pi / 4}
+# Six buildings on the six points of a hexagon, 60 degrees apart, each facing
+# outward. The toy shop still greets you from the starting camera (about -45
+# degrees), and the bakery keeps the old baker's place at 135 degrees, so the
+# chestnut cart outside it stays where it was.
+_HEX0 = -math.pi / 4
+SHOP_ANGLES = {
+    "Toys": _HEX0,
+    "Books": _HEX0 + math.pi / 3,
+    "Curiosity": _HEX0 + 2 * math.pi / 3,
+    "Bakery": _HEX0 + math.pi,
+    "Inn": _HEX0 + 4 * math.pi / 3,
+    "Linen": _HEX0 + 5 * math.pi / 3,
+}
 
 
 # ---------------------------------------------------------------------------
@@ -977,6 +1195,15 @@ def chestnut_cart(loc, yaw, island):
 # Merge static pieces by material (see MERGE_STATIC)
 # ---------------------------------------------------------------------------
 
+def in_group(obj, prefix):
+    """True if obj or any of its parents has a name starting with prefix."""
+    while obj is not None:
+        if obj.name.startswith(prefix):
+            return True
+        obj = obj.parent
+    return False
+
+
 def merge_static(island):
     bpy.context.view_layer.update()
     keep_prefixes = ("Cloud",)
@@ -988,7 +1215,7 @@ def merge_static(island):
         top = obj
         while top.parent is not None:
             top = top.parent
-        if top.name.startswith(keep_prefixes):
+        if top.name.startswith(keep_prefixes) or in_group(obj, "Walker") or in_group(obj, "BethlehemStar"):
             continue
         mw = obj.matrix_world.copy()
         mesh = obj.data
@@ -1011,14 +1238,14 @@ def merge_static(island):
     # Keep the named markers, flattened under the Island with world positions.
     markers = []
     for obj in list(bpy.data.objects):
-        if obj.type == "EMPTY" and obj.name.startswith(("Smoke_", "Glow_")):
+        if obj.type == "EMPTY" and obj.name.startswith(("Smoke_", "Glow_", "Look_")):
             markers.append((obj.name, obj.matrix_world.translation.copy()))
     for obj in list(bpy.data.objects):
         if obj.type == "EMPTY" and obj.name != "Island":
             top = obj
             while top.parent is not None:
                 top = top.parent
-            if not top.name.startswith(keep_prefixes):
+            if not top.name.startswith(keep_prefixes) and not in_group(obj, "Walker") and not in_group(obj, "BethlehemStar"):
                 bpy.data.objects.remove(obj, do_unlink=True)
     for name, pos in markers:
         e = new_empty(name, pos)
@@ -1046,6 +1273,155 @@ def merge_static(island):
 # Main
 # ---------------------------------------------------------------------------
 
+def snow_pile(name, loc, size, parent, spin=0.0):
+    """A lumpy heap of cleared snow: a few squashed low-poly blobs."""
+    g = new_empty(name, (loc[0], loc[1], 0.0))
+    g.rotation_euler.z = spin
+    parent_to(g, parent)
+    blobs = [(0.0, 0.0, 0.42, 1.0, "snow"), (0.38, 0.1, 0.3, 0.7, "snow_shade"),
+             (-0.34, -0.12, 0.27, 0.62, "snow_shade"), (0.1, -0.3, 0.22, 0.5, "snow")]
+    for k, (bx, by, bz, sc, mname) in enumerate(blobs):
+        ico(g, f"{name}Blob{k}", 0.5 * size * sc, (bx * size, by * size, bz * size * 0.75), M(mname), sub=1,
+            scale=(1.25, 1.0, 0.85))
+    return g
+
+
+# ---------------------------------------------------------------------------
+# The Star of Bethlehem, shining in the sky over the village. It sits on the
+# island's central axis (straight above the town tree), so it stays in the
+# middle of the sky as the view turns. It is built facing the starting
+# camera. The page makes it twinkle and gives it a soft halo.
+# ---------------------------------------------------------------------------
+
+BETHLEHEM_Z = 4.62
+BETHLEHEM_RADIUS = 0.32
+BETHLEHEM_FACING = math.atan2(-5.1, 4.85)  # toward the starting camera (blender angle)
+
+
+def bethlehem_star(parent):
+    g = new_empty("BethlehemStar", (0, 0, BETHLEHEM_Z))
+    g.rotation_euler.z = facing_out(BETHLEHEM_FACING)
+    parent_to(g, parent)
+
+    R = BETHLEHEM_RADIUS
+    core = mat("BethlehemCore", "#fff4cf", 0.4, emission=3.2)
+    bright = mat("BethlehemPoint", "#ffe49a", 0.4, emission=2.2)
+    deep = mat("BethlehemShade", "#f2bf5a", 0.5, emission=1.2)
+
+    # An eight-pointed star: four long points (up, down, left, right) and
+    # four shorter diagonal ones. Each point is a four-sided pyramid that
+    # rises to a ridge in the middle, which gives the faceted low-poly look.
+    outline = []
+    for k in range(16):
+        a = math.pi / 2 + k * math.tau / 16
+        if k % 2 == 0:
+            r = R * (1.0 if k % 4 == 0 else 0.58)
+        else:
+            r = R * 0.26
+        outline.append((r * math.cos(a), r * math.sin(a)))
+
+    bm = bmesh.new()
+    rim_f = [bm.verts.new((x, -0.03, z)) for x, z in outline]
+    rim_b = [bm.verts.new((x, 0.03, z)) for x, z in outline]
+    apex_f = bm.verts.new((0, -0.13, 0))
+    apex_b = bm.verts.new((0, 0.09, 0))
+    n = len(outline)
+    mats = [bright, deep]
+    for k in range(n):
+        j = (k + 1) % n
+        f = bm.faces.new((apex_f, rim_f[k], rim_f[j]))
+        f.material_index = 0 if k % 2 == 0 else 1
+        b = bm.faces.new((apex_b, rim_b[j], rim_b[k]))
+        b.material_index = 1
+        e = bm.faces.new((rim_f[k], rim_b[k], rim_b[j], rim_f[j]))
+        e.material_index = 1
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    star = object_from_bmesh("BethlehemStarBody", bm, bright)
+    star.data.materials.append(deep)
+    for poly in star.data.polygons:
+        poly.use_smooth = False
+    parent_to(star, g)
+
+    # A small bright heart at the centre.
+    ico(g, "BethlehemStarHeart", 0.075, (0, -0.1, 0), core, sub=1, scale=(1, 0.6, 1))
+    return g
+
+
+# ---------------------------------------------------------------------------
+# The walker. One of the townsfolk (the gentleman) strolls around the circular
+# sidewalk. His legs, arms and head hang from pivot empties so the page can
+# swing them: a calm stride with a gentle bob and sway, and now and then a
+# pause to look at something nearby. The page (main.js) drives it.
+# All of his pivots are named Walker*, and merge_static leaves them alone.
+# Local front is -Y, as for the other people.
+# ---------------------------------------------------------------------------
+
+WALKER_R = SIDEWALK_IN + 0.22
+
+
+def walker(start_angle, island):
+    loc = polar(WALKER_R, start_angle)
+    root = new_empty("Walker", (loc[0], loc[1], 0.035))
+    # Face along the sidewalk, counter-clockwise (tangent direction +90 deg).
+    root.rotation_euler.z = facing_out(start_angle + math.pi / 2)
+    root.scale = (1.15, 1.15, 1.15)
+    parent_to(root, island)
+
+    body = new_empty("WalkerBody", (0, 0, 0))
+    parent_to(body, root)
+    coat_m = mat("Coat3a3a44", "#3a3a44", 0.85)
+    legs_m = mat("Legs1c1c22", "#1c1c22", 0.85)
+    scarf_m = mat("Scarfc4233a", "#c4233a", 0.85)
+
+    for side, tag in ((-1, "L"), (1, "R")):
+        hip = new_empty(f"WalkerLeg{tag}", (side * 0.04, 0, 0.2))
+        parent_to(hip, body)
+        box(hip, f"WalkerLegMesh{tag}", (0.065, 0.07, 0.2), (0, 0, -0.1), legs_m)
+        box(hip, f"WalkerShoe{tag}", (0.07, 0.1, 0.04), (0, -0.015, -0.18), M("ink"))
+    cyl(body, "WalkerCoat", 0.11, 0.28, (0, 0, 0.33), coat_m, vertices=7, taper=0.085)
+    for k in range(3):
+        ico(body, f"WalkerButton{k}", 0.011, (0, -0.1 + k * 0.004, 0.27 + k * 0.06), M("gold"))
+    cyl(body, "WalkerScarf", 0.075, 0.045, (0, 0, 0.49), scarf_m, vertices=7)
+    box(body, "WalkerScarfTail", (0.04, 0.02, 0.1), (0.04, -0.075, 0.43), scarf_m)
+    for side, tag in ((-1, "L"), (1, "R")):
+        sh = new_empty(f"WalkerArm{tag}", (side * 0.12, -0.01, 0.45))
+        parent_to(sh, body)
+        box(sh, f"WalkerArmMesh{tag}", (0.055, 0.06, 0.22), (0, 0, -0.08), coat_m, rot=(0.05, side * 0.18, 0))
+        ico(sh, f"WalkerHand{tag}", 0.026, (side * 0.015, -0.02, -0.2), M("skin2"))
+    head = new_empty("WalkerHead", (0, 0, 0.52))
+    parent_to(head, body)
+    ico(head, "WalkerHeadMesh", 0.072, (0, 0, 0.06), M("skin2"), sub=1)
+    for side in (-1, 1):
+        box(head, f"WalkerEye{side}", (0.014, 0.01, 0.016), (side * 0.025, -0.068, 0.075), M("ink"))
+    ico(head, "WalkerNose", 0.012, (0, -0.072, 0.055), M("skin2"))
+    ico(head, "WalkerHair", 0.068, (0, 0.012, 0.09), M("hair_dark"), scale=(1.05, 1.0, 0.8))
+    hat_m = mat("Hat232326", "#232326", 0.8)
+    cyl(head, "WalkerBrim", 0.1, 0.014, (0, 0, 0.12), hat_m, vertices=8)
+    cyl(head, "WalkerCrown", 0.06, 0.14, (0, 0, 0.19), hat_m, vertices=8, taper=0.064)
+    cyl(head, "WalkerHatBand", 0.062, 0.02, (0, 0, 0.14), M("red"), vertices=8)
+    return root
+
+
+def walker_interests(island):
+    """Empty markers naming things the walker may stop to look at. They sit
+    at the thing itself; the page reads their positions."""
+    spots = []
+    for name, theta in SHOP_ANGLES.items():
+        spots.append((f"Look_Shop_{name}", polar(SHOP_FRONT_R - 0.1, theta)))
+    ca = SHOP_ANGLES["Bakery"] - 0.42
+    spots.append(("Look_ChestnutCart", polar(3.3 + RING_SHIFT, ca)))
+    spots.append(("Look_TownTree", (0.0, 0.0)))
+    for k, (r, a) in enumerate([
+        (5.3, _HEX0 + math.pi / 6 + 0.35),
+        (5.2, _HEX0 + 3 * math.pi / 6 + 2.1),
+        (5.35, _HEX0 + 9 * math.pi / 6 - 0.4),
+    ]):
+        spots.append((f"Look_SnowPile{k}", polar(r, a)))
+    for name, loc in spots:
+        e = new_empty(name, (loc[0], loc[1], 0.3))
+        parent_to(e, island)
+
+
 def main() -> None:
     clear_scene()
     island = new_empty("Island", (0, 0, 0))
@@ -1062,19 +1438,25 @@ def main() -> None:
     presents("TownGift", (0, 0), island, count=6, spread=0.9)
 
     # In each gap between shops: a lamp at the kerb, a decorated tree and presents.
-    for k in range(4):
-        a = k * math.pi / 2
-        lamp_post(f"Lamp{k}", polar(3.95, a), island)
-        xmas_tree(f"GapTree{k}", polar(2.55, a), 1.25 + 0.15 * (k % 2), island, 12)
-        presents(f"Gift{k}_", polar(2.55, a), island, count=3, spread=0.48)
+    # With six buildings the back corners nearly meet, so the gap trees stand in
+    # the wedge that opens toward the pavement, and everything is nudged a
+    # little off the exact middle of its gap so the gaps do not look stamped out.
+    gap_jitter = [0.05, -0.07, 0.03, -0.04, 0.08, -0.02]
+    for k in range(6):
+        a = _HEX0 + math.pi / 6 + k * math.pi / 3
+        lamp_post(f"Lamp{k}", polar(3.95 + RING_SHIFT, a + 0.06 * (1 if k % 2 else -1)), island)
+        ta = a + gap_jitter[k]
+        tr = 3.35 + 0.12 * ((k * 7) % 3)
+        xmas_tree(f"GapTree{k}", polar(tr, ta), 1.15 + 0.15 * (k % 2), island, 12)
+        presents(f"Gift{k}_", polar(tr + 0.05, ta + 0.04 * (1 if k % 3 else -1)), island, count=3, spread=0.42)
     # Two more lamps on the sidewalk's outer edge, in front of the shop rows.
     for k, a in enumerate([-math.pi / 4 + 0.52, 3 * math.pi / 4 + 0.55]):
-        lamp_post(f"Lamp{k + 4}", polar(3.95, a), island)
+        lamp_post(f"Lamp{k + 6}", polar(3.95 + RING_SHIFT, a), island)
 
     # The outer ring of snow: pines, round evergreens, a snowman, a sled, benches.
     for i in range(16):
         a = i * math.tau / 16 + 0.2 + rng.uniform(-0.08, 0.08)
-        r = rng.uniform(4.45, 4.8)
+        r = rng.uniform(4.45, 4.8) * ISLAND_SCALE
         h = rng.uniform(0.95, 1.45)
         if i in (1, 6, 11):  # leave room for the snowman, cart and benches
             continue
@@ -1082,44 +1464,53 @@ def main() -> None:
             snowy_round_tree(f"Round{i}", polar(r, a), h * 0.85, island)
         else:
             snowy_pine(f"Pine{i}", polar(r, a), h, island)
-    xmas.make_snowman(polar(4.35, 1 * math.tau / 16 + 0.25), island, xmas_mats())
-    xmas.make_sled(polar(4.55, 1 * math.tau / 16 + 0.45), 0.6, island, xmas_mats())
-    bench("Bench0", polar(4.25, 11 * math.tau / 16 + 0.2), facing_out(11 * math.tau / 16 + 0.2) + math.pi, island)
-    bench("Bench1", polar(4.25, 6 * math.tau / 16 + 0.2), facing_out(6 * math.tau / 16 + 0.2) + math.pi, island)
+    xmas.make_snowman(polar(4.35 * ISLAND_SCALE, 1 * math.tau / 16 + 0.25), island, xmas_mats())
+    xmas.make_sled(polar(4.55 * ISLAND_SCALE, 1 * math.tau / 16 + 0.45), 0.6, island, xmas_mats())
+    bench("Bench0", polar(4.25 * ISLAND_SCALE, 11 * math.tau / 16 + 0.2), facing_out(11 * math.tau / 16 + 0.2) + math.pi, island)
+    bench("Bench1", polar(4.25 * ISLAND_SCALE, 6 * math.tau / 16 + 0.2), facing_out(6 * math.tau / 16 + 0.2) + math.pi, island)
 
-    # The chestnut cart on the sidewalk outside the Baker, its vendor behind it
+    # Two or three low-poly snow piles on the outer snow, loosely placed.
+    snow_pile("SnowPile0", polar(5.3, _HEX0 + math.pi / 6 + 0.35), 0.95, island, 0.3)
+    snow_pile("SnowPile1", polar(5.2, _HEX0 + 3 * math.pi / 6 + 2.1), 0.75, island, 1.9)
+    snow_pile("SnowPile2", polar(5.35, _HEX0 + 9 * math.pi / 6 - 0.4), 0.85, island, 4.1)
+
+    # The chestnut cart on the sidewalk outside Fezziwig's Bakery, its vendor behind it
     # and his two children beside it.
-    ca = SHOP_ANGLES["Baker"] - 0.42
-    chestnut_cart(polar(3.3, ca), facing_out(ca), island)
-    person("Vendor", polar(3.18, ca - 0.2), facing_out(ca - 0.2) + 0.6, island, coat="#1f2f55", legs="#3a2a1c",
+    ca = SHOP_ANGLES["Bakery"] - 0.42
+    chestnut_cart(polar(3.3 + RING_SHIFT, ca), facing_out(ca), island)
+    person("Vendor", polar(3.18 + RING_SHIFT, ca - 0.2), facing_out(ca - 0.2) + 0.6, island, coat="#1f2f55", legs="#3a2a1c",
            skin="skin2", hat="bowler", hat_color="#3a2a1c", scarf="#8e2a3a", apron=True, prop="scoop")
-    person("VendorSon", polar(3.62, ca + 0.2), facing_out(ca + 0.2) - 0.9, island, coat="#c8323c",
+    person("VendorSon", polar(3.62 + RING_SHIFT, ca + 0.2), facing_out(ca + 0.2) - 0.9, island, coat="#c8323c",
            legs="#24180f", hat="cap", hat_color="#6a3030", scarf="#f2c14b", scale=0.78, prop="chestnuts",
            hair="hair_ginger")
-    person("VendorDaughter", polar(3.7, ca - 0.17), facing_out(ca - 0.17) + 0.8, island, coat="#6a3048",
+    person("VendorDaughter", polar(3.7 + RING_SHIFT, ca - 0.17), facing_out(ca - 0.17) + 0.8, island, coat="#6a3048",
            skirt=True, hat="bonnet", hat_color="#f2e6c8", scarf="#2a4a6a", scale=0.72, hair="hair_ginger")
     # A customer with a present under his arm, waiting his turn beside the cart.
-    person("Customer", polar(3.3, ca + 0.38), facing_out(ca + 0.38) - 1.4, island, coat="#1f4a38",
+    person("Customer", polar(3.3 + RING_SHIFT, ca + 0.38), facing_out(ca + 0.38) - 1.4, island, coat="#1f4a38",
            legs="#2a3148", hat="top", scarf="#8e2a3a", skin="skin", hair="hair_dark", prop="present")
 
     # Townsfolk along the sidewalk.
     t = SHOP_ANGLES["Toys"]
-    person("ToyBoy", polar(3.08, t + 0.08), facing_out(t) + math.pi, island, coat="#d3203c", legs="#1c2744",
+    person("ToyBoy", polar(3.08 + RING_SHIFT, t + 0.08), facing_out(t) + math.pi, island, coat="#d3203c", legs="#1c2744",
            hat="cap", hat_color="#8e1534", scarf="#1f8a4c", scale=0.76)  # nose to the toy-shop window
-    person("Mother", polar(3.3, t - 0.22), facing_out(t) - 1.2, island, coat="#2a4a6a", skirt=True,
+    person("Mother", polar(3.3 + RING_SHIFT, t - 0.22), facing_out(t) - 1.2, island, coat="#2a4a6a", skirt=True,
            hat="bonnet", hat_color="#f2e6c8", scarf="#c4233a", hair="hair_brown", prop="muff")
     b = SHOP_ANGLES["Books"]
-    person("Lamplighter", polar(3.6, b - 0.48), facing_out(b - 0.48) - 0.4, island, coat="#1c2a4a",
+    person("Lamplighter", polar(3.6 + RING_SHIFT, b - 0.48), facing_out(b - 0.48) - 0.4, island, coat="#1c2a4a",
            legs="#24180f", hat="top", scarf="#8e2a3a", skin="skin2", prop="lamplighter", arms_up=True)
-    person("Reader", polar(3.15, b + 0.25), facing_out(b + 0.25) + 1.3, island, coat="#5a4a3a",
+    person("Reader", polar(3.15 + RING_SHIFT, b + 0.25), facing_out(b + 0.25) + 1.3, island, coat="#5a4a3a",
            legs="#2a2118", hat="flat", hat_color="#4a3a2c", scarf="#f2c14b", skin="skin3", hair="hair_dark")
     li = SHOP_ANGLES["Linen"]
-    person("Lady", polar(3.25, li + 0.2), facing_out(li + 0.2) + 1.4, island, coat="#6a3048", skirt=True,
+    person("Lady", polar(3.25 + RING_SHIFT, li + 0.2), facing_out(li + 0.2) + 1.4, island, coat="#6a3048", skirt=True,
            hat="bonnet", hat_color="#f2e6c8", scarf="#2a4a6a", prop="basket")
-    person("Gentleman", polar(3.45, li - 0.3), facing_out(li - 0.3) - 1.5, island, coat="#3a3a44",
-           legs="#1c1c22", hat="top", scarf="#c4233a", skin="skin2", hair="hair_dark")
-    person("Girl", polar(3.6, li - 0.05), facing_out(li) - 0.2, island, coat="#1f8a4c", skirt=True,
+    person("Girl", polar(3.6 + RING_SHIFT, li - 0.05), facing_out(li) - 0.2, island, coat="#1f8a4c", skirt=True,
            hat="cap", hat_color="#c4233a", scarf="#f7f1e6", scale=0.7, hair="hair_ginger")
+
+    bethlehem_star(island)
+
+    # The gentleman now strolls the sidewalk (see walker()).
+    walker(_HEX0 + math.pi / 6 + math.pi / 3, island)
+    walker_interests(island)
 
     if MERGE_STATIC:
         merge_static(island)

@@ -7,19 +7,36 @@ Three.js shows them on a web page, and a card along the bottom counts down to
 public-domain King James verse, as ordinary HTML text so it stays sharp on a
 phone. After that moment the card stays on **You're off.**
 
-The village on the `dickens-village` branch brings the four shopfronts from
-christmas-countdown-2 (**Toys**, **Books**, the **Baker** and **Linen**) onto
-a bigger island as low-poly buildings, each facing outward so a different shop
-comes round as the island turns. A stone sidewalk rings the island in front of
-them. There are lamp posts, decorated trees and presents in the gaps, a big
-town tree in the middle, a snowman and sled, benches, the green chestnut cart
-with its vendor and his two children, and a handful of townsfolk (all standing
-still for now). Snow falls, the chimneys smoke, the windows and lamps glow, and
-the string lights twinkle.
+The village on the `dickens-village` branch brings the shopfronts from
+christmas-countdown-2 onto a bigger island as low-poly buildings. There are
+six of them now, standing on the six points of a hexagon around the town tree,
+each facing outward so a different shop comes round as the island turns. The
+island keeps its irregular outline and the stone sidewalk stays circular.
+Each shop has a Victorian name on its sign, in a typeface of its own:
+
+| Building | Sign | Lettering |
+| --- | --- | --- |
+| Toys | Caleb Plummer, Toy Maker | Sancreek (carnival woodtype) |
+| Books | Mr. Brownlow's Books | Playfair Display SC |
+| Curiosity shop (new) | The Old Curiosity Shop | IM Fell English |
+| Bakery (was the Baker) | Fezziwig's Bakery | Cinzel |
+| Inn (new) | The Star & Manger Inn | Unifraktur (blackletter) |
+| Linen | Pumblechook & Co., Linen Drapers | Pinyon Script (copperplate) |
+
+There are lamp posts, decorated trees and presents in the gaps, loosely
+placed, a big town tree in the middle, a snowman and sled, benches, a few
+snow piles on the outer snow, the green chestnut cart with its vendor and his
+two children outside Fezziwig's Bakery, and a handful of townsfolk. One of
+them, the gentleman, strolls round the sidewalk and now and then stops to
+look at a shop window, the town tree, the chestnut cart or a snow pile. Above
+the village, the Star of Bethlehem shines in the sky over the town tree, with
+a soft halo and a faint shaft of light. Snow falls, the chimneys smoke, the
+windows and lamps glow, and the string lights twinkle.
 
 If your system asks for reduced motion, the spin, the bob, the twinkling, the
 snowfall and the smoke all stop (the snow and smoke stay on screen, just
-still); you can still drag to look around.
+still). The Star of Bethlehem stops twinkling, and the walking gentleman
+stands still. You can still drag to look around.
 
 Open the page (see [How to view it on a Mac](#how-to-view-it-on-a-mac) below)
 and drag to look around.
@@ -31,8 +48,9 @@ and drag to look around.
 | File | What it is |
 | --- | --- |
 | `blender/build_village.py` | The Blender script that builds the whole village and island. |
-| `blender/fonts/` | The sign lettering fonts (Cinzel, IM Fell English, Playfair Display SC; SIL Open Font License). |
-| `village.glb` | The village model the page loads (about 1.9 MB). |
+| `blender/fonts/` | The sign lettering fonts (Cinzel, IM Fell English, Playfair Display SC, Sancreek, Unifraktur Maguntia, Pinyon Script; all SIL Open Font License). |
+| `blender/sign_cinzel_bakery.json` | The "Fezziwig's Bakery" lettering in Cinzel, turned into a mesh ahead of time because Blender's own text fill drops some Cinzel letters. The script loads it, so rebuilding needs only Blender. |
+| `village.glb` | The village model the page loads (about 3 MB). |
 | `blender/build_island.py`, `blender/build_christmas.py` | The original island and Christmas-prop scripts. `build_village.py` reuses their helpers, so keep all three together. |
 | `island.glb`, `christmas.glb` | The original island and props. The page no longer loads them; they are kept for reference. |
 | `index.html` | The web page: dusk sky, the card's markup, and the hook-up to Three.js. |
@@ -51,8 +69,8 @@ You only need Blender if you want to rebuild or edit the model.
 1. **`blender/build_village.py`** starts from an empty scene and builds
    everything from simple shapes with flat colours, in the same style as the
    original island: the snowy island and its rock, the sidewalk and kerb, the
-   four shops (each with its own roof: a front gable for Toys, a Dutch
-   crow-stepped parapet for Books, a pitched roof with a dormer for the Baker,
+   six buildings (each with its own roof: a front gable for Toys, a Dutch
+   crow-stepped parapet for Books, a pitched roof with a dormer for the Bakery,
    a flat corniced roof for Linen), real lettered signs, wreaths, garlands and
    string lights, the trees, presents, lamp posts, the chestnut cart and the
    people. To keep phones fast it then joins every piece that shares a colour
@@ -76,7 +94,9 @@ You only need Blender if you want to rebuild or edit the model.
 3. **Named markers in the model** tell the page where things happen:
    `Smoke_<Shop>_<n>` sits on top of each chimney pot (and the cart's stove
    pipe), and `Glow_<name>` marks each lamp, shop window and the cart, where
-   the page adds a warm light. `Cloud1` to `Cloud5` drift in the sky above the village and slowly circle the island. They are placed so their bottoms just peek in along the top edge of the default desktop view.
+   the page adds a warm light. `Look_<thing>` marks the things the walking
+   gentleman may stop to look at. `BethlehemStar` is the star in the sky, and
+   the `Walker*` empties are the gentleman's pivots (body, legs, arms, head). `Cloud1` to `Cloud5` drift in the sky above the village and slowly circle the island. They are placed so their bottoms just peek in along the top edge of the default desktop view.
 
 4. **The web page** loads Three.js from a CDN, then `village.glb`. It lights
    the scene for dusk (a blue sky light, a cool moon that casts the shadows,
@@ -151,7 +171,7 @@ to run over and over.
 
 ## Ideas for what to ask next
 
-- **Let the townsfolk walk** slowly round the sidewalk from shop to shop.
+- **Let more of the townsfolk walk** slowly round the sidewalk from shop to shop.
 - **Carollers** by the town tree, or a horse and carriage.
 - **A brighter or darker evening**, or a key to switch between dusk and
   deep night.

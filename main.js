@@ -324,6 +324,9 @@ loader.load(
       });
     }
 
+    setupBethlehemStar(root);
+    setupWalker(root);
+
     window.__ISLAND_READY__ = true;
     window.__VILLAGE_READY__ = true;
   },
@@ -333,6 +336,253 @@ loader.load(
     window.__ISLAND_ERROR__ = String(error);
   }
 );
+
+// ---------------------------------------------------------------------------
+// The Star of Bethlehem. It floats on the island's axis above the town tree
+// and always turns to face the camera, so it never goes edge-on as the view
+// turns. A soft warm halo surrounds it and a faint shaft of light falls
+// toward the town tree. It twinkles gently; with reduced motion it is steady.
+// ---------------------------------------------------------------------------
+
+let bethlehem = null;
+
+function shaftTexture() {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 256;
+  const ctx = c.getContext("2d");
+  const v = ctx.createLinearGradient(0, 0, 0, 256);
+  v.addColorStop(0, "rgba(255,236,190,0.55)");
+  v.addColorStop(1, "rgba(255,220,160,0)");
+  ctx.fillStyle = v;
+  ctx.fillRect(0, 0, 64, 256);
+  // Fade the sides so the shaft has soft edges.
+  const h = ctx.createLinearGradient(0, 0, 64, 0);
+  h.addColorStop(0, "rgba(0,0,0,1)");
+  h.addColorStop(0.5, "rgba(0,0,0,0)");
+  h.addColorStop(1, "rgba(0,0,0,1)");
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = h;
+  ctx.fillRect(0, 0, 64, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function setupBethlehemStar(root) {
+  const star = root.getObjectByName("BethlehemStar");
+  if (!star) return;
+  const mats = [];
+  star.traverse((o) => {
+    if (o.isMesh && o.material) {
+      o.castShadow = false;
+      o.receiveShadow = false;
+      mats.push({ mat: o.material, base: o.material.emissiveIntensity });
+    }
+  });
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: radialTexture(128, [
+      [0, "rgba(255,244,214,0.85)"],
+      [0.2, "rgba(255,226,160,0.45)"],
+      [0.55, "rgba(255,205,120,0.12)"],
+      [1, "rgba(255,200,110,0)"],
+    ]),
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+  }));
+  halo.scale.setScalar(2.0);
+  halo.name = "BethlehemHalo";
+  star.add(halo);
+
+  const shaft = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: shaftTexture(),
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    opacity: 0.32,
+    fog: false,
+  }));
+  shaft.scale.set(0.55, 1.5, 1);
+  shaft.center.set(0.5, 1.0); // hangs below the star
+  shaft.position.set(0, -0.2, 0);
+  shaft.name = "BethlehemShaft";
+  star.add(shaft);
+
+  bethlehem = { star, mats, halo, shaft, baseHalo: 2.0 };
+}
+
+const _starPos = new THREE.Vector3();
+const _camPos = new THREE.Vector3();
+
+function stepBethlehem(t, reduce) {
+  if (!bethlehem) return;
+  const { star, mats, halo } = bethlehem;
+  // Face the camera, turning only about the vertical axis so it stays upright.
+  star.getWorldPosition(_starPos);
+  camera.getWorldPosition(_camPos);
+  const parent = star.parent;
+  const local = parent ? parent.worldToLocal(_camPos.clone()) : _camPos.clone();
+  // The star's front is its local +Z (Blender -Y).
+  star.rotation.set(0, Math.atan2(local.x - star.position.x, local.z - star.position.z), 0);
+  const tw = reduce ? 1 : 0.9 + 0.07 * Math.sin(t * 2.1) + 0.03 * Math.sin(t * 5.3 + 1.0);
+  for (const m of mats) m.mat.emissiveIntensity = m.base * tw;
+  halo.material.opacity = reduce ? 0.9 : 0.75 + 0.2 * (tw - 0.8) * 5;
+  halo.scale.setScalar(bethlehem.baseHalo * (reduce ? 1 : 1 + 0.04 * Math.sin(t * 2.1)));
+}
+
+// ---------------------------------------------------------------------------
+// The walker. One townsman (the gentleman) strolls around the circular
+// sidewalk at a calm pace. His legs and arms swing gently in time with his
+// stride, and his body bobs and sways just a little. Every so often he slows
+// down and stops to look at something nearby (a shop window, the town tree,
+// the chestnut cart or a snow pile), turns his head and body toward it,
+// lingers a few seconds, turns back and walks on. The gaps between pauses
+// vary, but stay within a calm range. With reduced motion he stands still.
+// ---------------------------------------------------------------------------
+
+let walker = null;
+
+const WALK_SPEED = 0.42; // units per second along the sidewalk, a gentle stroll
+
+function setupWalker(root) {
+  const node = root.getObjectByName("Walker");
+  if (!node) return;
+  const interests = [];
+  root.traverse((o) => {
+    if (o.name.startsWith("Look_")) {
+      const p = new THREE.Vector3();
+      o.getWorldPosition(p);
+      // Into the walker's parent space (the island).
+      node.parent.worldToLocal(p);
+      interests.push({ name: o.name, pos: p });
+    }
+  });
+  const radius = Math.hypot(node.position.x, node.position.z);
+  const angle = Math.atan2(node.position.z, node.position.x);
+  walker = {
+    node,
+    body: node.getObjectByName("WalkerBody"),
+    legL: node.getObjectByName("WalkerLegL"),
+    legR: node.getObjectByName("WalkerLegR"),
+    armL: node.getObjectByName("WalkerArmL"),
+    armR: node.getObjectByName("WalkerArmR"),
+    head: node.getObjectByName("WalkerHead"),
+    radius,
+    angle,
+    dir: 1, // +1 walks toward increasing three-angle (clockwise seen from above in Blender terms)
+    phase: 0,
+    speed: 0,
+    state: "walk",
+    stateT: 0,
+    nextPause: 9 + Math.random() * 7,
+    walkT: 0,
+    target: null,
+    lookYaw: 0,
+    lookBlend: 0,
+    interests,
+    lastInterest: null,
+  };
+}
+
+function pickInterest(w) {
+  // Things near the walker along the sidewalk: within about 75 degrees either
+  // way, and not the one he looked at last time.
+  const px = Math.cos(w.angle) * w.radius;
+  const pz = Math.sin(w.angle) * w.radius;
+  const options = [];
+  for (const it of w.interests) {
+    if (it === w.lastInterest) continue;
+    const a = Math.atan2(it.pos.z, it.pos.x);
+    let d = a - w.angle;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    const dist = Math.hypot(it.pos.x - px, it.pos.z - pz);
+    if (Math.abs(d) < THREE.MathUtils.degToRad(80) && dist < 5.5) options.push(it);
+  }
+  if (!options.length) return null;
+  return options[Math.floor(Math.random() * options.length)];
+}
+
+function approach(current, target, rate, dt) {
+  const k = 1 - Math.exp(-rate * dt);
+  return current + (target - current) * k;
+}
+
+function angleDiff(a, b) {
+  return Math.atan2(Math.sin(a - b), Math.cos(a - b));
+}
+
+function stepWalker(dt, t, reduce) {
+  if (!walker) return;
+  const w = walker;
+  if (reduce) {
+    w.speed = 0;
+  } else if (w.state === "walk") {
+    w.walkT += dt;
+    w.speed = approach(w.speed, WALK_SPEED, 2.5, dt);
+    if (w.walkT > w.nextPause) {
+      const it = pickInterest(w);
+      if (it) {
+        w.target = it;
+        w.state = "slowing";
+      }
+      w.walkT = 0;
+      w.nextPause = 10 + Math.random() * 9; // 10-19 s of walking between pauses
+    }
+  } else if (w.state === "slowing") {
+    w.speed = approach(w.speed, 0, 2.2, dt);
+    if (w.speed < 0.02) {
+      w.speed = 0;
+      w.state = "look";
+      w.stateT = 0;
+      w.lookFor = 3.5 + Math.random() * 3; // linger 3.5-6.5 s
+      w.lastInterest = w.target;
+    }
+  } else if (w.state === "look") {
+    w.stateT += dt;
+    if (w.stateT > w.lookFor) w.state = "resume";
+  } else if (w.state === "resume") {
+    w.speed = approach(w.speed, WALK_SPEED, 1.6, dt);
+    if (w.speed > WALK_SPEED * 0.9) w.state = "walk";
+  }
+
+  // Move along the circle.
+  w.angle += (w.dir * w.speed * dt) / w.radius;
+  const px = Math.cos(w.angle) * w.radius;
+  const pz = Math.sin(w.angle) * w.radius;
+  w.node.position.x = px;
+  w.node.position.z = pz;
+
+  // Heading: tangent to the circle in the walking direction.
+  const tx = -Math.sin(w.angle) * w.dir;
+  const tz = Math.cos(w.angle) * w.dir;
+  const heading = Math.atan2(tx, tz); // local +Z is the front
+
+  // Looking: turn head (and a little of the body) toward the target.
+  let wantLook = 0;
+  if (w.target && (w.state === "look" || w.state === "slowing")) {
+    const toT = Math.atan2(w.target.pos.x - px, w.target.pos.z - pz);
+    wantLook = THREE.MathUtils.clamp(angleDiff(toT, heading), -1.9, 1.9);
+  }
+  w.lookYaw = approach(w.lookYaw, wantLook, 2.0, dt);
+  w.node.rotation.set(0, heading + w.lookYaw * 0.35, 0);
+  if (w.head) w.head.rotation.set(0, w.lookYaw * 0.65, 0);
+
+  // Gait: stride frequency follows speed. Gentle swing, small bob and sway.
+  const gait = Math.min(1, w.speed / WALK_SPEED);
+  w.phase += dt * (2 * Math.PI * 0.95) * (0.25 + 0.75 * gait) * (w.speed > 0.005 ? 1 : 0);
+  const swing = Math.sin(w.phase) * 0.38 * gait;
+  if (w.legL) w.legL.rotation.x = swing;
+  if (w.legR) w.legR.rotation.x = -swing;
+  if (w.armL) w.armL.rotation.x = -swing * 0.6;
+  if (w.armR) w.armR.rotation.x = swing * 0.6;
+  if (w.body) {
+    w.body.position.y = Math.abs(Math.sin(w.phase)) * 0.018 * gait;
+    w.body.rotation.z = Math.sin(w.phase) * 0.035 * gait;
+    w.body.rotation.y = Math.sin(w.phase) * 0.05 * gait;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Snowfall: one Points cloud of soft flakes around the island
@@ -382,6 +632,38 @@ function stepSnow(dt, t) {
 }
 
 window.__getAzimuth = () => controls.getAzimuthalAngle();
+// Test helper: put the camera on the same side of the island as the walker.
+window.__faceWalker = () => {
+  if (!walker) return;
+  const p = new THREE.Vector3();
+  walker.node.getWorldPosition(p);
+  const a = Math.atan2(p.x, p.z); // controls' azimuth convention
+  const offset = camera.position.clone().sub(controls.target);
+  const radius = Math.hypot(offset.x, offset.z);
+  camera.position.set(controls.target.x + Math.sin(a) * radius, camera.position.y, controls.target.z + Math.cos(a) * radius);
+  controls.autoRotate = false;
+  controls.update();
+};
+window.__walker = () => {
+  if (!walker) return null;
+  const p = new THREE.Vector3();
+  walker.node.getWorldPosition(p);
+  const head = new THREE.Vector3();
+  walker.node.localToWorld(head.set(0, 0.9, 0));
+  const scr = (v) => {
+    const q = v.clone().project(camera);
+    return [Math.round((q.x + 1) / 2 * window.innerWidth), Math.round((1 - q.y) / 2 * window.innerHeight)];
+  };
+  return {
+    state: walker.state,
+    speed: +walker.speed.toFixed(3),
+    angleDeg: +(walker.angle * 180 / Math.PI).toFixed(1),
+    lookYaw: +walker.lookYaw.toFixed(2),
+    target: walker.target ? walker.target.name : null,
+    feet: scr(p),
+    head: scr(head),
+  };
+};
 
 window.__setAngle = function setAngle(radians) {
   const offset = camera.position.clone().sub(controls.target);
@@ -595,13 +877,17 @@ window.setInterval(renderClock, 1000);
 // ---------------------------------------------------------------------------
 
 // Window glow of the shops, in the order the camera meets them as it turns:
-// Toys, Books, Baker, Linen (one every quarter turn).
+// Toys, Books, The Old Curiosity Shop, Fezziwig's Bakery, The Star & Manger
+// Inn, Pumblechook & Co. (one every 60 degrees).
 const SHOP_GLOW = [
   [255, 176, 103],
   [255, 215, 161],
+  [255, 194, 122],
   [255, 177, 90],
+  [255, 190, 114],
   [255, 201, 138],
 ];
+const SHOP_STEP = Math.PI / 3;
 const lerp = (a, b, t) => a + (b - a) * t;
 let lastSheenAngle = Infinity;
 
@@ -617,13 +903,14 @@ function updateSheen() {
   const az = controls.getAzimuthalAngle();
   if (Math.abs(az - lastSheenAngle) < 0.004) return;
   lastSheenAngle = az;
-  // k counts quarter turns from the Toys shop; f is how far off a shop's
+  // k counts 60-degree steps from the Toys shop; f is how far off a shop's
   // front we are (0 means a shop window is dead ahead).
-  const k = (az - Math.PI / 4) / (Math.PI / 2);
+  const n = SHOP_GLOW.length;
+  const k = (az - Math.PI / 4) / SHOP_STEP;
   const near = Math.round(k);
   const f = k - near;
-  const idx = ((near % 4) + 4) % 4;
-  const next = (((near + (f >= 0 ? 1 : -1)) % 4) + 4) % 4;
+  const idx = ((near % n) + n) % n;
+  const next = (((near + (f >= 0 ? 1 : -1)) % n) + n) % n;
   const mix = Math.abs(f) * 2 > 1 ? 1 : Math.abs(f) * 2;
   const rgb = SHOP_GLOW[idx].map((c, i) => lerp(c, SHOP_GLOW[next][i], mix * 0.5));
   const warm = 0.2 + 0.8 * Math.cos(Math.PI * f) ** 2;
@@ -815,6 +1102,8 @@ function animate() {
   }
   if (!reduce) updateSheen();
 
+  stepBethlehem(t, reduce);
+  stepWalker(dt, t, reduce);
   stepSmoke(dt, t, reduce);
   if (!reduce) stepSnow(dt, t);
 
