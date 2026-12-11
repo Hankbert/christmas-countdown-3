@@ -1427,6 +1427,101 @@ def walker_interests(island):
         parent_to(e, island)
 
 
+# ---------------------------------------------------------------------------
+# December 11: Mary and Joseph travelling with a donkey, arriving at The
+# Star & Manger Inn. Mary rides the donkey, wrapped in a blue mantle with a
+# white veil; Joseph walks beside them on the outside, in a brown cloak,
+# carrying a walking staff and leading the donkey by a short rope. Same
+# chunky low-poly style as the townsfolk. Static: the group is merged with
+# the rest. Local front (the way they travel) is -Y; Joseph stands at +X.
+# ---------------------------------------------------------------------------
+
+NATIVITY_SCALE = 1.25
+
+
+def nativity_group(loc, yaw, island):
+    g = new_empty("NativityJourney", loc)
+    g.rotation_euler.z = yaw
+    g.scale = (NATIVITY_SCALE, NATIVITY_SCALE, NATIVITY_SCALE)
+    parent_to(g, island)
+    hide = mat("DonkeyHide", "#a3978a", 0.9)
+    hide_dark = mat("DonkeyDark", "#6e655c", 0.9)
+    muzzle = mat("DonkeyMuzzle", "#d8ccba", 0.9)
+    leather = mat("DonkeyLeather", "#4a301c", 0.85)
+    blanket = mat("DonkeyBlanket", "#a8453a", 0.9)
+    mary_blue = mat("MaryMantle", "#2f4f9a", 0.85)
+    mary_robe = mat("MaryRobe", "#b8404a", 0.85)
+    veil = mat("MaryVeil", "#f4efe4", 0.9)
+    joseph_cloak = mat("JosephCloak", "#7a5230", 0.88)
+    joseph_tunic = mat("JosephTunic", "#c9a46a", 0.88)
+    beard = mat("JosephBeard", "#6a6258", 0.9)
+    cloth = mat("JosephCloth", "#d8c8a8", 0.9)
+
+    # --- The donkey (faces -Y). ---
+    dx = -0.06
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(g, f"DonkeyLeg{sx}{sy}", (0.05, 0.055, 0.25), (dx + sx * 0.065, sy * 0.16, 0.125), hide_dark)
+            box(g, f"DonkeyHoof{sx}{sy}", (0.055, 0.06, 0.035), (dx + sx * 0.065, sy * 0.16, 0.018), M("ink"))
+    box(g, "DonkeyBody", (0.21, 0.46, 0.2), (dx, 0.0, 0.35), hide)
+    ico(g, "DonkeyRump", 0.115, (dx, 0.2, 0.36), hide, scale=(0.95, 1.0, 0.95))
+    ico(g, "DonkeyChest", 0.11, (dx, -0.19, 0.36), hide, scale=(0.95, 1.0, 1.0))
+    box(g, "DonkeyBlanket", (0.25, 0.24, 0.025), (dx, 0.02, 0.462), blanket)
+    box(g, "DonkeyNeck", (0.12, 0.12, 0.26), (dx, -0.27, 0.5), hide, rot=(-0.55, 0, 0))
+    box(g, "DonkeyMane", (0.035, 0.1, 0.24), (dx, -0.225, 0.53), hide_dark, rot=(-0.55, 0, 0))
+    box(g, "DonkeyHead", (0.115, 0.2, 0.12), (dx, -0.39, 0.6), hide, rot=(0.35, 0, 0))
+    box(g, "DonkeyMuzzle", (0.095, 0.08, 0.085), (dx, -0.485, 0.565), muzzle, rot=(0.35, 0, 0))
+    for sx in (-1, 1):
+        box(g, f"DonkeyEar{sx}", (0.032, 0.028, 0.17), (dx + sx * 0.045, -0.335, 0.72), hide, rot=(-0.25, sx * 0.22, 0))
+        box(g, f"DonkeyEye{sx}", (0.014, 0.012, 0.016), (dx + sx * 0.058, -0.41, 0.625), M("ink"))
+    box(g, "DonkeyTail", (0.03, 0.03, 0.17), (dx, 0.31, 0.31), hide_dark, rot=(0.35, 0, 0))
+    box(g, "DonkeyHalter", (0.125, 0.02, 0.025), (dx, -0.43, 0.62), leather, rot=(0.35, 0, 0))
+
+    # --- Mary, seated on the donkey, facing the way they travel. ---
+    cyl(g, "MaryRobe", 0.1, 0.2, (dx, 0.02, 0.52), mary_robe, vertices=7, taper=0.085)
+    cyl(g, "MaryMantle", 0.1, 0.24, (dx, 0.03, 0.66), mary_blue, vertices=7, taper=0.07)
+    ico(g, "MaryHead", 0.066, (dx, 0.0, 0.84), M("skin"), sub=1)
+    ico(g, "MaryVeil", 0.08, (dx, 0.02, 0.855), veil, scale=(1.05, 1.05, 1.0))
+    box(g, "MaryVeilBack", (0.13, 0.05, 0.16), (dx, 0.075, 0.77), veil)
+    for sx in (-1, 1):
+        box(g, f"MaryEye{sx}", (0.013, 0.01, 0.015), (dx + sx * 0.024, -0.062, 0.85), M("ink"))
+    for sx in (-1, 1):
+        box(g, f"MaryArm{sx}", (0.05, 0.06, 0.15), (dx + sx * 0.095, -0.03, 0.66), mary_blue, rot=(0.5, 0, 0))
+        ico(g, f"MaryHand{sx}", 0.024, (dx + sx * 0.08, -0.1, 0.6), M("skin"))
+
+    # --- Joseph, walking beside the donkey on the outside, leading it. ---
+    jx = 0.31
+    legs_m = mat("Legs3a2a1c", "#3a2a1c", 0.85)
+    for side in (-1, 1):
+        box(g, f"JosephLeg{side}", (0.065, 0.07, 0.2), (jx + side * 0.04, -0.12, 0.1), legs_m)
+        box(g, f"JosephShoe{side}", (0.07, 0.1, 0.04), (jx + side * 0.04, -0.135, 0.02), M("ink"))
+    cyl(g, "JosephTunic", 0.11, 0.34, (jx, -0.12, 0.36), joseph_tunic, vertices=7, taper=0.09)
+    cyl(g, "JosephCloak", 0.125, 0.3, (jx, -0.105, 0.42), joseph_cloak, vertices=7, taper=0.1)
+    box(g, "JosephSash", (0.2, 0.2, 0.035), (jx, -0.12, 0.4), leather)
+    # Left arm (toward the donkey) reaches to hold the rope.
+    box(g, "JosephArmL", (0.055, 0.06, 0.22), (jx - 0.12, -0.17, 0.43), joseph_cloak, rot=(0.55, -0.15, 0))
+    ico(g, "JosephHandL", 0.026, (jx - 0.135, -0.26, 0.34), M("skin2"))
+    # Right arm holds the staff.
+    box(g, "JosephArmR", (0.055, 0.06, 0.22), (jx + 0.12, -0.14, 0.43), joseph_cloak, rot=(0.25, 0.18, 0))
+    ico(g, "JosephHandR", 0.026, (jx + 0.14, -0.19, 0.33), M("skin2"))
+    cyl(g, "JosephStaff", 0.013, 1.05, (jx + 0.15, -0.2, 0.525), M("wood"), vertices=5, rot=(0.08, 0, 0))
+    ico(g, "JosephHead", 0.072, (jx, -0.12, 0.62), M("skin2"), sub=1)
+    for side in (-1, 1):
+        box(g, f"JosephEye{side}", (0.014, 0.01, 0.016), (jx + side * 0.025, -0.188, 0.635), M("ink"))
+    ico(g, "JosephNose", 0.012, (jx, -0.192, 0.615), M("skin2"))
+    ico(g, "JosephBeard", 0.055, (jx, -0.155, 0.575), beard, scale=(1.0, 0.8, 1.1))
+    ico(g, "JosephHeadCloth", 0.08, (jx, -0.105, 0.665), cloth, scale=(1.05, 1.0, 0.75))
+    box(g, "JosephClothBack", (0.12, 0.04, 0.12), (jx, -0.045, 0.6), cloth)
+
+    # Rope from Joseph's left hand to the donkey's halter.
+    a = Vector((jx - 0.135, -0.26, 0.34))
+    b = Vector((dx + 0.05, -0.44, 0.61))
+    d = b - a
+    rope = box(g, "DonkeyRope", (0.014, d.length, 0.014), tuple((a + b) / 2), leather)
+    rope.rotation_euler = d.to_track_quat("Y", "Z").to_euler()
+    return g
+
+
 def main() -> None:
     clear_scene()
     island = new_empty("Island", (0, 0, 0))
@@ -1456,6 +1551,12 @@ def main() -> None:
         tr = 3.35 + 0.12 * ((k * 7) % 3)
         xmas_tree(f"GapTree{k}", polar(tr, ta), 1.15 + 0.15 * (k % 2), island, 12)
         presents(f"Gift{k}_", polar(tr + 0.05, ta + 0.04 * (1 if k % 3 else -1)), island, count=3, spread=0.42)
+    # Lamp2 (behind the chestnut cart) moves out onto the snow so the walker
+    # can pass outside the cart.
+    lamp2 = bpy.data.objects.get("Lamp2")
+    if lamp2 is not None:
+        lamp2.location = polar(5.3, math.atan2(lamp2.location.y, lamp2.location.x) + 0.12)
+
     # Two more lamps on the sidewalk's outer edge, in front of the shop rows.
     for k, a in enumerate([-math.pi / 4 + 0.52, 3 * math.pi / 4 + 0.55]):
         lamp_post(f"Lamp{k + 6}", polar(3.95 + RING_SHIFT, a), island)
@@ -1467,13 +1568,22 @@ def main() -> None:
         h = rng.uniform(0.95, 1.45)
         if i in (1, 6, 11):  # leave room for the snowman, cart and benches
             continue
+        if i == 7:  # nudged outward to make room for Mary and Joseph (Dec 11)
+            r += 0.22
+        if i == 8:  # nudged outward and aside to make room for Mary and Joseph (Dec 11)
+            r += 0.3
+            a += 0.035
+        if i == 4:  # nudged outward so the walker can pass outside the chestnut cart
+            r += 0.62
+        if i == 5:  # nudged outward so the walker can pass outside the chestnut cart
+            r += 0.42
         if i % 3 == 0:
             snowy_round_tree(f"Round{i}", polar(r, a), h * 0.85, island)
         else:
             snowy_pine(f"Pine{i}", polar(r, a), h, island)
     xmas.make_snowman(polar(4.35 * ISLAND_SCALE, 1 * math.tau / 16 + 0.25), island, xmas_mats())
     xmas.make_sled(polar(4.55 * ISLAND_SCALE, 1 * math.tau / 16 + 0.45), 0.6, island, xmas_mats())
-    bench("Bench0", polar(4.25 * ISLAND_SCALE, 11 * math.tau / 16 + 0.2), facing_out(11 * math.tau / 16 + 0.2) + math.pi, island)
+    bench("Bench0", polar(4.25 * ISLAND_SCALE + 0.16, 11 * math.tau / 16 + 0.2), facing_out(11 * math.tau / 16 + 0.2) + math.pi, island)
     bench("Bench1", polar(4.25 * ISLAND_SCALE, 6 * math.tau / 16 + 0.2), facing_out(6 * math.tau / 16 + 0.2) + math.pi, island)
 
     # Two or three low-poly snow piles on the outer snow, loosely placed.
@@ -1490,7 +1600,7 @@ def main() -> None:
     person("VendorSon", polar(3.62 + RING_SHIFT, ca + 0.2), facing_out(ca + 0.2) - 0.9, island, coat="#c8323c",
            legs="#24180f", hat="cap", hat_color="#6a3030", scarf="#f2c14b", scale=0.78, prop="chestnuts",
            hair="hair_ginger")
-    person("VendorDaughter", polar(3.7 + RING_SHIFT, ca - 0.17), facing_out(ca - 0.17) + 0.8, island, coat="#6a3048",
+    person("VendorDaughter", polar(3.58 + RING_SHIFT, ca - 0.21), facing_out(ca - 0.17) + 0.8, island, coat="#6a3048",
            skirt=True, hat="bonnet", hat_color="#f2e6c8", scarf="#2a4a6a", scale=0.72, hair="hair_ginger")
     # A customer with a present under his arm, waiting his turn beside the cart.
     person("Customer", polar(3.3 + RING_SHIFT, ca + 0.38), facing_out(ca + 0.38) - 1.4, island, coat="#1f4a38",
@@ -1508,12 +1618,17 @@ def main() -> None:
     person("Reader", polar(3.15 + RING_SHIFT, b + 0.25), facing_out(b + 0.25) + 1.3, island, coat="#5a4a3a",
            legs="#2a2118", hat="flat", hat_color="#4a3a2c", scarf="#f2c14b", skin="skin3", hair="hair_dark")
     li = SHOP_ANGLES["Linen"]
-    person("Lady", polar(3.25 + RING_SHIFT, li + 0.2), facing_out(li + 0.2) + 1.4, island, coat="#6a3048", skirt=True,
+    person("Lady", polar(3.13 + RING_SHIFT, li + 0.2), facing_out(li + 0.2) + 1.4, island, coat="#6a3048", skirt=True,
            hat="bonnet", hat_color="#f2e6c8", scarf="#2a4a6a", prop="basket")
-    person("Girl", polar(3.6 + RING_SHIFT, li - 0.05), facing_out(li) - 0.2, island, coat="#1f8a4c", skirt=True,
+    person("Girl", polar(3.84 + RING_SHIFT, li - 0.11), facing_out(li) - 0.2, island, coat="#1f8a4c", skirt=True,
            hat="cap", hat_color="#c4233a", scarf="#f7f1e6", scale=0.7, hair="hair_ginger")
 
     bethlehem_star(island)
+
+    # December 11: Mary and Joseph with the donkey, on the outer edge of the
+    # sidewalk in front of The Star & Manger Inn, walking toward its door.
+    nat_a = SHOP_ANGLES["Inn"] - math.radians(10.5)
+    nativity_group(polar(4.92, nat_a), nat_a, island)
 
     # The gentleman now strolls the sidewalk (see walker()).
     walker(_HEX0 + math.pi / 6 + math.pi / 3, island)

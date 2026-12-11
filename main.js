@@ -397,8 +397,10 @@ function stepBethlehem(t, reduce) {
 }
 
 // ---------------------------------------------------------------------------
-// The walker. One townsman (the gentleman) strolls around the circular
-// sidewalk at a calm pace. His legs and arms swing gently in time with his
+// The walker. One townsman (the gentleman) strolls around the village at a
+// calm pace, following a hand-placed closed loop of waypoints (smoothed with
+// a centripetal Catmull-Rom curve) that weaves around the buildings, cart,
+// benches, trees, lamps and townsfolk. His legs and arms swing gently in time with his
 // stride, and his body bobs and sways just a little. Every so often he slows
 // down and stops to look at something nearby (a shop window, the town tree,
 // the chestnut cart or a snow pile), turns his head and body toward it,
@@ -407,6 +409,55 @@ function stepBethlehem(t, reduce) {
 // ---------------------------------------------------------------------------
 
 let walker = null;
+
+// Hand-placed loop for the walker, in the island's ground plane (x, z), in
+// the order he walks it. It stays on the outer part of the sidewalk, steps
+// inside the lamplighter, goes out around the mother, the lady and the
+// reader, and swings out onto the snow outside the chestnut cart and its
+// children, and passes inside Mary and Joseph and the donkey.
+const WALK_WAYPOINTS = [
+  [4.417, 0.154],
+  [4.116, 0.726],
+  [3.96, 1.136],
+  [3.941, 1.592],
+  [3.811, 2.2],
+  [3.409, 2.86],
+  [3.008, 3.585],
+  [2.549, 3.925],
+  [1.973, 4.045],
+  [1.213, 4.23],
+  [0.465, 4.426],
+  [-0.158, 4.517],
+  [-0.785, 4.451],
+  [-1.213, 4.23],
+  [-1.656, 4.098],
+  [-2.358, 3.774],
+  [-3.111, 3.111],
+  [-3.854, 2.225],
+  [-4.269, 1.144],
+  [-4.374, 0.229],
+  [-4.284, -0.755],
+  [-4.061, -1.641],
+  [-3.767, -2.175],
+  [-3.412, -2.666],
+  [-3.381, -3.265],
+  [-3.111, -3.708],
+  [-2.768, -4.104],
+  [-2.17, -4.449],
+  [-1.52, -4.679],
+  [-0.86, -4.875],
+  [-0.335, -4.788],
+  [0.157, -4.497],
+  [0.773, -4.382],
+  [1.532, -4.21],
+  [2.25, -3.897],
+  [2.828, -3.371],
+  [3.225, -2.904],
+  [3.731, -2.516],
+  [4.079, -2.169],
+  [4.172, -1.686],
+  [4.353, -0.768]
+];
 
 const WALK_SPEED = 0.42; // units per second along the sidewalk, a gentle stroll
 
@@ -423,8 +474,25 @@ function setupWalker(root) {
       interests.push({ name: o.name, pos: p });
     }
   });
-  const radius = Math.hypot(node.position.x, node.position.z);
-  const angle = Math.atan2(node.position.z, node.position.x);
+  const curve = new THREE.CatmullRomCurve3(
+    WALK_WAYPOINTS.map(([x, z]) => new THREE.Vector3(x, 0, z)),
+    true,
+    "centripetal"
+  );
+  curve.arcLengthDivisions = 3000;
+  const length = curve.getLength();
+  // Start where the model placed him: the closest point on the loop.
+  let u0 = 0;
+  let best = Infinity;
+  for (let i = 0; i < 2000; i += 1) {
+    const u = i / 2000;
+    const q = curve.getPointAt(u);
+    const dd = Math.hypot(q.x - node.position.x, q.z - node.position.z);
+    if (dd < best) {
+      best = dd;
+      u0 = u;
+    }
+  }
   walker = {
     node,
     body: node.getObjectByName("WalkerBody"),
@@ -433,8 +501,9 @@ function setupWalker(root) {
     armL: node.getObjectByName("WalkerArmL"),
     armR: node.getObjectByName("WalkerArmR"),
     head: node.getObjectByName("WalkerHead"),
-    radius,
-    angle,
+    curve,
+    length,
+    u: u0,
     dir: 1, // +1 walks toward increasing three-angle (clockwise seen from above in Blender terms)
     phase: 0,
     speed: 0,
@@ -448,21 +517,22 @@ function setupWalker(root) {
     interests,
     lastInterest: null,
   };
+  node.position.x = curve.getPointAt(u0).x;
+  node.position.z = curve.getPointAt(u0).z;
 }
 
-function pickInterest(w) {
-  // Things near the walker along the sidewalk: within about 75 degrees either
-  // way, and not the one he looked at last time.
-  const px = Math.cos(w.angle) * w.radius;
-  const pz = Math.sin(w.angle) * w.radius;
+function pickInterest(w, px, pz) {
+  // Things near the walker: within 5.5 units, and not the one he looked at
+  // last time. Shop windows, the town tree and the chestnut cart are
+  // preferred over the snow piles.
   const options = [];
   for (const it of w.interests) {
     if (it === w.lastInterest) continue;
-    const a = Math.atan2(it.pos.z, it.pos.x);
-    let d = a - w.angle;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
     const dist = Math.hypot(it.pos.x - px, it.pos.z - pz);
-    if (Math.abs(d) < THREE.MathUtils.degToRad(80) && dist < 5.5) options.push(it);
+    if (dist < 5.5) {
+      options.push(it);
+      if (!it.name.startsWith("Look_SnowPile")) options.push(it);
+    }
   }
   if (!options.length) return null;
   return options[Math.floor(Math.random() * options.length)];
@@ -486,7 +556,7 @@ function stepWalker(dt, t, reduce) {
     w.walkT += dt;
     w.speed = approach(w.speed, WALK_SPEED, 2.5, dt);
     if (w.walkT > w.nextPause) {
-      const it = pickInterest(w);
+      const it = pickInterest(w, w.node.position.x, w.node.position.z);
       if (it) {
         w.target = it;
         w.state = "slowing";
@@ -511,16 +581,19 @@ function stepWalker(dt, t, reduce) {
     if (w.speed > WALK_SPEED * 0.9) w.state = "walk";
   }
 
-  // Move along the circle.
-  w.angle += (w.dir * w.speed * dt) / w.radius;
-  const px = Math.cos(w.angle) * w.radius;
-  const pz = Math.sin(w.angle) * w.radius;
+  // Move along the loop, by distance travelled.
+  w.u = (w.u + (w.dir * w.speed * dt) / w.length) % 1;
+  if (w.u < 0) w.u += 1;
+  const here = w.curve.getPointAt(w.u);
+  const px = here.x;
+  const pz = here.z;
   w.node.position.x = px;
   w.node.position.z = pz;
 
-  // Heading: tangent to the circle in the walking direction.
-  const tx = -Math.sin(w.angle) * w.dir;
-  const tz = Math.cos(w.angle) * w.dir;
+  // Heading: tangent to the loop in the walking direction.
+  const tan = w.curve.getTangentAt(w.u);
+  const tx = tan.x * w.dir;
+  const tz = tan.z * w.dir;
   const heading = Math.atan2(tx, tz); // local +Z is the front
 
   // Looking: turn head (and a little of the body) toward the target.
@@ -621,7 +694,8 @@ window.__walker = () => {
   return {
     state: walker.state,
     speed: +walker.speed.toFixed(3),
-    angleDeg: +(walker.angle * 180 / Math.PI).toFixed(1),
+    u: +walker.u.toFixed(4),
+    pos: [+walker.node.position.x.toFixed(3), +walker.node.position.z.toFixed(3)],
     lookYaw: +walker.lookYaw.toFixed(2),
     target: walker.target ? walker.target.name : null,
     feet: scr(p),

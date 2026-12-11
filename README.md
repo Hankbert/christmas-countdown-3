@@ -27,11 +27,17 @@ There are lamp posts, decorated trees and presents in the gaps, loosely
 placed, a big town tree in the middle, a snowman and sled, benches, a few
 snow piles on the outer snow, the green chestnut cart with its vendor and his
 two children outside Fezziwig's Bakery, and a handful of townsfolk. One of
-them, the gentleman, strolls round the sidewalk and now and then stops to
+them, the gentleman, strolls round the village on a path that weaves around
+the buildings, the cart, benches, trees and townsfolk, and now and then stops to
 look at a shop window, the town tree, the chestnut cart or a snow pile. The Star of Bethlehem is the topper on
 the town tree (the tree has no star of its own), with a soft halo and a gentle
 twinkle. Snow falls, the chimneys smoke, the
 windows and lamps glow, and the string lights twinkle.
+
+A new nativity piece joins the village each day from December 10 to 17. On
+December 11, Mary and Joseph arrived with their donkey on the outer edge of
+the sidewalk in front of The Star & Manger Inn, heading toward its door.
+The browser tab shows a gold Star of Bethlehem favicon.
 
 If your system asks for reduced motion, the spin, the bob, the twinkling, the
 snowfall and the smoke all stop (the snow and smoke stay on screen, just
