@@ -1522,6 +1522,83 @@ def nativity_group(loc, yaw, island):
     return g
 
 
+# ---------------------------------------------------------------------------
+# December 12: the innkeeper of The Star & Manger Inn, standing on his
+# doorstep with a lit lantern held up in one hand and a "No Room" board held
+# up in the other, turning Mary and Joseph away. Local front is -Y. He stands
+# close to the door because the walker's loop passes just outside the doorstep,
+# so the lantern and the board are held up high rather than out in front.
+# ---------------------------------------------------------------------------
+
+INNKEEPER_SCALE = 1.2
+INNKEEPER_LOCAL = (-0.92, -0.13)  # in the inn's frame: centred on its front door, on the step
+INNKEEPER_TURN = -0.3  # radians, turned from facing straight out toward Mary and Joseph
+
+
+def innkeeper(loc, yaw, island):
+    g = new_empty("Innkeeper", loc)
+    g.rotation_euler.z = yaw
+    g.scale = (INNKEEPER_SCALE, INNKEEPER_SCALE, INNKEEPER_SCALE)
+    parent_to(g, island)
+    coat = mat("InnkeeperCoat", "#6b2a24", 0.85)
+    waistcoat = mat("InnkeeperWaistcoat", "#d8b25a", 0.8)
+    legs_m = mat("Legs3a2a1c", "#3a2a1c", 0.85)
+    cap_m = mat("InnkeeperCap", "#2e4a3a", 0.85)
+    iron = M("iron")
+
+    def stick(name, a, b, thick, material):
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        o = box(g, name, (thick, thick, d.length), tuple((a + b) / 2), material)
+        o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+        return o
+
+    for side in (-1, 1):
+        box(g, f"InnkeeperLeg{side}", (0.065, 0.07, 0.2), (side * 0.04, 0, 0.1), legs_m)
+        box(g, f"InnkeeperShoe{side}", (0.07, 0.1, 0.04), (side * 0.04, -0.015, 0.02), M("ink"))
+    cyl(g, "InnkeeperCoat", 0.115, 0.3, (0, 0, 0.34), coat, vertices=7, taper=0.095)
+    box(g, "InnkeeperWaistcoat", (0.1, 0.02, 0.17), (0, -0.098, 0.37), waistcoat)
+    for k in range(3):
+        ico(g, f"InnkeeperButton{k}", 0.009, (0, -0.11, 0.31 + k * 0.055), M("ink"))
+    box(g, "InnkeeperApron", (0.16, 0.02, 0.2), (0, -0.1, 0.22), mat("InnkeeperApronCloth", "#e6dcc4", 0.9))
+
+    # Left arm (-X) raised out to the side, holding the lantern up.
+    stick("InnkeeperArmL", (-0.11, -0.01, 0.45), (-0.2, -0.04, 0.6), 0.055, coat)
+    ico(g, "InnkeeperHandL", 0.026, (-0.205, -0.045, 0.615), M("skin2"))
+    lx, ly = -0.215, -0.05
+    box(g, "InnkeeperLanternRing", (0.012, 0.012, 0.045), (lx, ly, 0.6), iron)
+    cyl(g, "InnkeeperLanternCap", 0.055, 0.025, (lx, ly, 0.57), iron, vertices=6, taper=0.03)
+    cyl(g, "InnkeeperLanternGlass", 0.045, 0.09, (lx, ly, 0.512), M("lamp_glass"), vertices=6)
+    for k in range(3):
+        a = k * math.tau / 3 + 0.5
+        box(g, f"InnkeeperLanternBar{k}", (0.01, 0.01, 0.095), (lx + 0.043 * math.cos(a), ly + 0.043 * math.sin(a), 0.512), iron)
+    cyl(g, "InnkeeperLanternBase", 0.052, 0.02, (lx, ly, 0.457), iron, vertices=6)
+
+    # Right arm (+X) raised, holding the "No Room" board up beside his head.
+    stick("InnkeeperArmR", (0.11, -0.01, 0.45), (0.19, -0.04, 0.64), 0.055, coat)
+    ico(g, "InnkeeperHandR", 0.026, (0.195, -0.045, 0.655), M("skin2"))
+    sx, sy, sz = 0.2, -0.055, 0.8
+    bw, bh = 0.3, 0.25
+    box(g, "InnkeeperSignBoard", (bw, 0.025, bh), (sx, sy, sz), M("board"))
+    for zz in (sz + bh / 2 - 0.011, sz - bh / 2 + 0.011):
+        box(g, f"InnkeeperSignRule{zz:.2f}", (bw + 0.02, 0.03, 0.013), (sx, sy - 0.002, zz), M("sign_gold"))
+    step = 0.095
+    for k, line in enumerate(("NO", "ROOM")):
+        t = text(g, f"InnkeeperSignText{k}", line, (sx, sy - 0.017, sz + step / 2 - k * step), 0.088,
+                 M("sign_gold"), "cinzel-700.ttf")
+
+    # Head, balding, with side whiskers and a green nightcap.
+    ico(g, "InnkeeperHead", 0.074, (0, 0, 0.585), M("skin2"), sub=1)
+    for side in (-1, 1):
+        box(g, f"InnkeeperEye{side}", (0.014, 0.01, 0.016), (side * 0.026, -0.069, 0.6), M("ink"))
+        box(g, f"InnkeeperWhisker{side}", (0.025, 0.05, 0.06), (side * 0.066, -0.02, 0.565), M("hair_brown"))
+    ico(g, "InnkeeperNose", 0.016, (0, -0.076, 0.578), M("skin2"))
+    ico(g, "InnkeeperHair", 0.07, (0, 0.015, 0.6), M("hair_brown"), scale=(1.05, 1.0, 0.7))
+    cyl(g, "InnkeeperCapBrim", 0.08, 0.03, (0, 0, 0.645), cap_m, vertices=8)
+    cyl(g, "InnkeeperCap", 0.072, 0.13, (0, 0.03, 0.71), cap_m, vertices=8, taper=0.025, rot=(-0.45, 0, 0))
+    ico(g, "InnkeeperCapPompom", 0.028, (0, 0.075, 0.765), M("cream"))
+    return g
+
 def main() -> None:
     clear_scene()
     island = new_empty("Island", (0, 0, 0))
@@ -1629,6 +1706,14 @@ def main() -> None:
     # sidewalk in front of The Star & Manger Inn, walking toward its door.
     nat_a = SHOP_ANGLES["Inn"] - math.radians(10.5)
     nativity_group(polar(4.92, nat_a), nat_a, island)
+
+    # December 12: the innkeeper on the inn's doorstep, turned toward Mary
+    # and Joseph.
+    inn = bpy.data.objects["ShopInn"]
+    inn_mw = inn.matrix_world.copy()
+    keep_loc = inn_mw @ Vector((INNKEEPER_LOCAL[0], INNKEEPER_LOCAL[1], 0.0))
+    keep_yaw = inn.rotation_euler.z + INNKEEPER_TURN
+    innkeeper((keep_loc.x, keep_loc.y, 0.0), keep_yaw, island)
 
     # The gentleman now strolls the sidewalk (see walker()).
     walker(_HEX0 + math.pi / 6 + math.pi / 3, island)

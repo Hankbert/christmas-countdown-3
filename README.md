@@ -37,6 +37,8 @@ windows and lamps glow, and the string lights twinkle.
 A new nativity piece joins the village each day from December 10 to 17. On
 December 11, Mary and Joseph arrived with their donkey on the outer edge of
 the sidewalk in front of The Star & Manger Inn, heading toward its door.
+On December 12, the innkeeper stepped onto the inn's doorstep with a lit
+lantern and a "No Room" sign, turning them away.
 The browser tab shows a gold Star of Bethlehem favicon.
 
 If your system asks for reduced motion, the spin, the bob, the twinkling, the
