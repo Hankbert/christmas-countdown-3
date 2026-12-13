@@ -39,6 +39,8 @@ December 11, Mary and Joseph arrived with their donkey on the outer edge of
 the sidewalk in front of The Star & Manger Inn, heading toward its door.
 On December 12, the innkeeper stepped onto the inn's doorstep with a lit
 lantern and a "No Room" sign, turning them away.
+On December 13, two shepherds with their crooks and three sheep
+came to keep watch on the outer snow behind the bench outside Fezziwig's Bakery.
 The browser tab shows a gold Star of Bethlehem favicon.
 
 If your system asks for reduced motion, the spin, the bob, the twinkling, the

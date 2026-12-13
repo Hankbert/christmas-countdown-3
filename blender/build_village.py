@@ -1599,6 +1599,95 @@ def innkeeper(loc, yaw, island):
     ico(g, "InnkeeperCapPompom", 0.028, (0, 0.075, 0.765), M("cream"))
     return g
 
+# ---------------------------------------------------------------------------
+# December 13: shepherds with their sheep, keeping watch on the outer snow
+# behind the bench outside Fezziwig's Bakery, away from the inn. Two
+# shepherds in long robes and head cloths, each with a crook, and three
+# sheep. Local front is -Y (facing outward).
+# ---------------------------------------------------------------------------
+
+SHEPHERDS_SCALE = 1.2
+SHEPHERDS_ANGLE = math.radians(146.0)
+SHEPHERDS_R = 5.40
+
+
+def shepherds(loc, yaw, island):
+    g = new_empty("Shepherds", loc)
+    g.rotation_euler.z = yaw
+    g.scale = (SHEPHERDS_SCALE, SHEPHERDS_SCALE, SHEPHERDS_SCALE)
+    parent_to(g, island)
+    wool = mat("SheepWool", "#f3efe4", 0.95)
+    sheep_dark = mat("SheepDark", "#3b3330", 0.9)
+    wood = M("wood")
+    leather = mat("DonkeyLeather", "#4a301c", 0.85)
+
+    def shepherd(tag, x, y, robe_c, cloak_c, cloth_c, skin, beard_c, staff_side, turn):
+        s = new_empty(f"{tag}", (x, y, 0))
+        s.rotation_euler.z = turn
+        parent_to(s, g)
+        robe = mat(f"{tag}Robe", robe_c, 0.88)
+        cloak = mat(f"{tag}Cloak", cloak_c, 0.9)
+        cloth = mat(f"{tag}Cloth", cloth_c, 0.9)
+        beard = mat(f"{tag}Beard", beard_c, 0.9)
+        for side in (-1, 1):
+            box(s, f"{tag}Shoe{side}", (0.065, 0.1, 0.035), (side * 0.04, -0.015, 0.018), M("ink"))
+        cyl(s, f"{tag}Robe", 0.125, 0.42, (0, 0, 0.22), robe, vertices=7, taper=0.09)
+        # cloak over the shoulders, hanging down the back
+        cyl(s, f"{tag}Cloak", 0.13, 0.3, (0, 0.02, 0.36), cloak, vertices=7, taper=0.105)
+        box(s, f"{tag}Belt", (0.19, 0.19, 0.03), (0, 0, 0.33), leather)
+        # arms
+        box(s, f"{tag}ArmL", (0.05, 0.055, 0.21), (-0.115, -0.02, 0.38), cloak, rot=(0.2, -0.12, 0))
+        box(s, f"{tag}ArmR", (0.05, 0.055, 0.21), (0.115, -0.02, 0.38), cloak, rot=(0.2, 0.12, 0))
+        hx = staff_side * 0.14
+        ico(s, f"{tag}HandStaff", 0.025, (hx, -0.06, 0.33), M(skin))
+        ico(s, f"{tag}HandOther", 0.025, (-hx, -0.05, 0.28), M(skin))
+        # crook: straight shaft with a hooked top
+        cyl(s, f"{tag}Staff", 0.013, 1.08, (hx, -0.065, 0.54), wood, vertices=5)
+        box(s, f"{tag}CrookTop", (0.085, 0.024, 0.024), (hx - staff_side * 0.035, -0.065, 1.075), wood)
+        box(s, f"{tag}CrookTip", (0.024, 0.024, 0.075), (hx - staff_side * 0.07, -0.065, 1.035), wood)
+        # head, beard, head cloth with a band
+        ico(s, f"{tag}Head", 0.07, (0, 0, 0.585), M(skin), sub=1)
+        for side in (-1, 1):
+            box(s, f"{tag}Eye{side}", (0.014, 0.01, 0.016), (side * 0.025, -0.066, 0.6), M("ink"))
+        ico(s, f"{tag}Nose", 0.012, (0, -0.071, 0.58), M(skin))
+        ico(s, f"{tag}Beard", 0.046, (0, -0.04, 0.525), beard, scale=(1.0, 0.75, 0.95))
+        ico(s, f"{tag}HeadCloth", 0.08, (0, 0.012, 0.625), cloth, scale=(1.05, 1.0, 0.8))
+        box(s, f"{tag}ClothBack", (0.125, 0.04, 0.13), (0, 0.065, 0.56), cloth)
+        for side in (-1, 1):
+            box(s, f"{tag}ClothSide{side}", (0.026, 0.06, 0.12), (side * 0.066, 0.05, 0.555), cloth)
+        cyl(s, f"{tag}HeadBand", 0.081, 0.018, (0, 0.005, 0.625), leather, vertices=8)
+        return s
+
+    def sheep(tag, x, y, turn, scale=1.0, head_down=False):
+        s = new_empty(tag, (x, y, 0))
+        s.rotation_euler.z = turn
+        s.scale = (scale, scale, scale)
+        parent_to(s, g)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box(s, f"{tag}Leg{sx}{sy}", (0.035, 0.035, 0.13), (sx * 0.055, sy * 0.09, 0.065), sheep_dark)
+        ico(s, f"{tag}Body", 0.13, (0, 0.0, 0.21), wool, sub=1, scale=(1.0, 1.45, 0.9))
+        ico(s, f"{tag}WoolTop", 0.09, (0, 0.02, 0.29), wool, scale=(1.1, 1.4, 0.7))
+        ico(s, f"{tag}Tail", 0.04, (0, 0.19, 0.2), wool)
+        if head_down:
+            box(s, f"{tag}Neck", (0.06, 0.06, 0.1), (0, -0.19, 0.17), sheep_dark, rot=(0.6, 0, 0))
+            box(s, f"{tag}Head", (0.075, 0.12, 0.07), (0, -0.25, 0.1), sheep_dark, rot=(0.5, 0, 0))
+        else:
+            box(s, f"{tag}Neck", (0.065, 0.07, 0.11), (0, -0.17, 0.26), wool, rot=(-0.5, 0, 0))
+            box(s, f"{tag}Head", (0.075, 0.13, 0.075), (0, -0.235, 0.31), sheep_dark, rot=(0.25, 0, 0))
+            ico(s, f"{tag}Forelock", 0.045, (0, -0.2, 0.35), wool, scale=(1.1, 1.0, 0.7))
+            for sx in (-1, 1):
+                box(s, f"{tag}Ear{sx}", (0.055, 0.025, 0.022), (sx * 0.058, -0.215, 0.33), sheep_dark, rot=(0, sx * 0.3, 0))
+        return s
+
+    shepherd("ShepherdA", -0.5, 0.08, "#8a5a34", "#5a3a22", "#d8c8a8", "skin2", "#4a3a2c", -1, 0.25)
+    shepherd("ShepherdB", 0.52, 0.02, "#5d6b4a", "#7a4a3a", "#e6dcc4", "skin3", "#6a6258", 1, -0.3)
+    sheep("Sheep1", -0.12, -0.2, 0.35)
+    sheep("Sheep2", 0.22, 0.0, -0.7, 0.9)
+    sheep("Sheep3", -0.1, 0.24, 1.15, 0.72, head_down=True)
+    return g
+
+
 def main() -> None:
     clear_scene()
     island = new_empty("Island", (0, 0, 0))
@@ -1714,6 +1803,10 @@ def main() -> None:
     keep_loc = inn_mw @ Vector((INNKEEPER_LOCAL[0], INNKEEPER_LOCAL[1], 0.0))
     keep_yaw = inn.rotation_euler.z + INNKEEPER_TURN
     innkeeper((keep_loc.x, keep_loc.y, 0.0), keep_yaw, island)
+
+    # December 13: the shepherds with their sheep, on the outer snow behind
+    # the bench outside Fezziwig's Bakery.
+    shepherds(polar(SHEPHERDS_R, SHEPHERDS_ANGLE), facing_out(SHEPHERDS_ANGLE), island)
 
     # The gentleman now strolls the sidewalk (see walker()).
     walker(_HEX0 + math.pi / 6 + math.pi / 3, island)
