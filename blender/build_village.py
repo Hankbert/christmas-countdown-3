@@ -1688,6 +1688,114 @@ def shepherds(loc, yaw, island):
     return g
 
 
+# ---------------------------------------------------------------------------
+# December 14: an angel choir singing in the sky beside the Star of
+# Bethlehem. Three angels in pale robes, with gold halos, feathered wings and
+# open songbooks held up in front of them, mouths open in song. The middle
+# angel sings a little higher than the two beside it. They hover well above
+# the roofs, so nothing of them is near the walker's path. Local front is -Y,
+# turned toward the starting camera like the star.
+# ---------------------------------------------------------------------------
+
+CHOIR_SCALE = 1.3
+CHOIR_U = (-1.2, 0.0, 1.2)  # offsets along the screen-horizontal axis, left to right
+CHOIR_V = (0.55, 1.3, 0.55)  # offsets toward the starting camera (in front of the star)
+CHOIR_Z = (3.62, 2.95, 3.62)  # height of each angel's feet
+
+
+def choir_cloud(parent, name, loc, size):
+    """A small low-poly cloud for an angel to stand on (same look as the sky clouds)."""
+    m = mat("Cloud", "#9aa3c4", 0.95, 0.35)
+    c = new_empty(name, loc)
+    parent_to(c, parent)
+    for k, (dx, dy, dz, s) in enumerate([(0, 0, 0, 1.0), (-0.55, 0.05, -0.08, 0.7), (0.55, -0.05, -0.06, 0.72),
+                                        (-0.25, -0.2, 0.12, 0.62), (0.28, 0.18, 0.1, 0.6)]):
+        ico(c, f"{name}Puff{k}", 0.32 * size * s, (dx * size, dy * size, dz * size), m, sub=1, scale=(1.25, 0.9, 0.62))
+    return c
+
+
+def angel_choir(island):
+    g = new_empty("AngelChoir", (0, 0, 0))
+    parent_to(g, island)
+    robe_m = mat("AngelRobe", "#f6f1e6", 0.85, emission=0.22)
+    robe_shade = mat("AngelRobeShade", "#d9d3ea", 0.85, emission=0.18)
+    wing_m = mat("AngelWing", "#fbf8f0", 0.8, emission=0.3)
+    wing_shade = mat("AngelWingShade", "#d6dcf0", 0.8, emission=0.22)
+    halo_m = mat("AngelHalo", "#ffd76a", 0.4, emission=1.8)
+    sash_m = mat("AngelSash", "#e2b94f", 0.6, emission=0.25)
+    book_m = mat("AngelBook", "#7a2a2e", 0.8)
+    page_m = mat("AngelPage", "#fffaf0", 0.8, emission=0.3)
+    mouth_m = mat("AngelMouth", "#5a1e22", 0.8)
+    skins = [mat("AngelSkinA", "#f1c9a5", 0.8, emission=0.45),
+             mat("AngelSkinB", "#c98f66", 0.8, emission=0.45),
+             mat("AngelSkinC", "#e8b48e", 0.8, emission=0.45)]
+    hairs = [M("hair_brown"), mat("AngelHairDark", "#2a1c14", 0.85), mat("AngelHairGold", "#d9a441", 0.8)]
+
+    cam_a = BETHLEHEM_FACING
+    ux, uy = -math.sin(cam_a), math.cos(cam_a)  # screen-horizontal, to the right
+    vx, vy = math.cos(cam_a), math.sin(cam_a)  # toward the starting camera
+
+    def stick(p, name, a, b, thick, material):
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        o = box(p, name, (thick, thick, d.length), tuple((a + b) / 2), material)
+        o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+        return o
+
+    def wing(p, tag, side):
+        # three feather slabs fanned up and out behind the shoulder
+        for k, (ln, ang, dy) in enumerate([(0.34, 62, 0.0), (0.30, 34, 0.012), (0.24, 8, 0.024)]):
+            a = math.radians(ang)
+            cx = side * (0.1 + 0.5 * ln * math.cos(a) * 0.9)
+            cz = 0.43 + 0.5 * ln * math.sin(a)
+            box(p, f"{tag}Wing{side}{k}", (ln, 0.022, 0.085 - 0.012 * k), (cx, 0.1 + dy, cz),
+                wing_m if k != 1 else wing_shade, rot=(0, -side * a, 0))
+
+    def angel(tag, u, v, z, skin, hair, turn):
+        a = new_empty(tag, (u * ux + v * vx, u * uy + v * vy, z))
+        a.rotation_euler.z = facing_out(cam_a) + turn
+        a.scale = (CHOIR_SCALE, CHOIR_SCALE, CHOIR_SCALE)
+        parent_to(a, g)
+        # robe, widening to the hem, with a gold sash
+        cyl(a, f"{tag}Robe", 0.135, 0.46, (0, 0, 0.23), robe_m, vertices=8, taper=0.085)
+        cyl(a, f"{tag}Hem", 0.14, 0.035, (0, 0, 0.018), robe_shade, vertices=8, taper=0.135)
+        cyl(a, f"{tag}Sash", 0.1, 0.035, (0, 0, 0.35), sash_m, vertices=8)
+        box(a, f"{tag}SashEnd", (0.03, 0.015, 0.12), (0.035, -0.098, 0.29), sash_m)
+        # shoulders
+        ico(a, f"{tag}Shoulders", 0.1, (0, 0, 0.43), robe_m, sub=1, scale=(1.15, 0.9, 0.7))
+        wing(a, tag, -1)
+        wing(a, tag, 1)
+        # arms bent forward, holding the songbook up in front of the chest
+        for side in (-1, 1):
+            stick(a, f"{tag}UpperArm{side}", (side * 0.105, -0.01, 0.42), (side * 0.115, -0.1, 0.33), 0.05, robe_m)
+            stick(a, f"{tag}ForeArm{side}", (side * 0.115, -0.1, 0.33), (side * 0.06, -0.17, 0.36), 0.045, robe_m)
+            ico(a, f"{tag}Hand{side}", 0.024, (side * 0.065, -0.185, 0.365), skin)
+        # open songbook, tilted up toward the face
+        for side in (-1, 1):
+            box(a, f"{tag}BookCover{side}", (0.105, 0.012, 0.13), (side * 0.052, -0.2, 0.385), book_m,
+                rot=(0.35, side * 0.18, 0))
+            box(a, f"{tag}BookPage{side}", (0.095, 0.008, 0.12), (side * 0.049, -0.209, 0.388), page_m,
+                rot=(0.35, side * 0.18, 0))
+        # head, hair, face: eyes and an open singing mouth
+        ico(a, f"{tag}Head", 0.074, (0, 0, 0.555), skin, sub=1)
+        ico(a, f"{tag}Hair", 0.08, (0, 0.014, 0.575), hair, scale=(1.04, 1.0, 0.82))
+        box(a, f"{tag}HairBack", (0.13, 0.05, 0.12), (0, 0.055, 0.525), hair)
+        for side in (-1, 1):
+            box(a, f"{tag}HairSide{side}", (0.025, 0.055, 0.1), (side * 0.066, 0.03, 0.53), hair)
+            box(a, f"{tag}Eye{side}", (0.015, 0.01, 0.018), (side * 0.027, -0.068, 0.568), M("ink"))
+        ico(a, f"{tag}Nose", 0.012, (0, -0.074, 0.55), skin)
+        ico(a, f"{tag}Mouth", 0.017, (0, -0.069, 0.526), mouth_m, scale=(0.8, 0.5, 1.15))
+        # gold halo, floating flat above the head
+        halo = torus_xz(a, f"{tag}Halo", 0.078, 0.013, (0, 0.01, 0.69), halo_m, seg=14, mseg=5)
+        halo.rotation_euler.x = math.pi / 2
+        return a
+
+    angel("AngelLeft", CHOIR_U[0], CHOIR_V[0], CHOIR_Z[0], skins[0], hairs[0], 0.18)
+    angel("AngelMiddle", CHOIR_U[1], CHOIR_V[1], CHOIR_Z[1], skins[1], hairs[1], 0.0)
+    angel("AngelRight", CHOIR_U[2], CHOIR_V[2], CHOIR_Z[2], skins[2], hairs[2], -0.18)
+    return g
+
+
 def main() -> None:
     clear_scene()
     island = new_empty("Island", (0, 0, 0))
@@ -1807,6 +1915,9 @@ def main() -> None:
     # December 13: the shepherds with their sheep, on the outer snow behind
     # the bench outside Fezziwig's Bakery.
     shepherds(polar(SHEPHERDS_R, SHEPHERDS_ANGLE), facing_out(SHEPHERDS_ANGLE), island)
+
+    # December 14: the angel choir in the sky beside the Star of Bethlehem.
+    angel_choir(island)
 
     # The gentleman now strolls the sidewalk (see walker()).
     walker(_HEX0 + math.pi / 6 + math.pi / 3, island)
