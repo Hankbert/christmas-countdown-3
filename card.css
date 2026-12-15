@@ -555,3 +555,21 @@
     transition: none;
   }
 }
+
+/* Thorndale weather chip (LOG-22), styled after countdown-1's .chip. */
+.weather-chip {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgb(248 220 144 / 0.32);
+  background: rgb(0 0 0 / 0.2);
+  color: var(--cream);
+  font-family: var(--sans);
+  font-size: 0.74rem;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.weather-chip[hidden] {
+  display: none;
+}

@@ -1796,6 +1796,121 @@ def angel_choir(island):
     return g
 
 
+# ---------------------------------------------------------------------------
+# December 15: the three wise men with their camels and gifts, on the outer
+# snow. Three robed kings, each with a crown and a gift held out in front
+# (gold, frankincense and myrrh), and camels with saddle blankets standing
+# behind them. Local front is -Y, turned to face outward like the shepherds.
+# ---------------------------------------------------------------------------
+
+WISE_SCALE = 1.0
+WISE_ANGLE = math.radians(25.0)
+WISE_R = 5.53
+
+
+def wise_men(loc, yaw, island):
+    g = new_empty("WiseMen", loc)
+    g.rotation_euler.z = yaw
+    g.scale = (WISE_SCALE, WISE_SCALE, WISE_SCALE)
+    parent_to(g, island)
+    gold = M("gold")
+    leather = mat("DonkeyLeather", "#4a301c", 0.85)
+    camel_c = mat("CamelHide", "#c49a62", 0.9)
+    camel_dark = mat("CamelDark", "#9a7444", 0.9)
+    camel_muzzle = mat("CamelMuzzle", "#dcc39a", 0.9)
+    incense = mat("IncenseBox", "#8a5a2a", 0.7)
+    myrrh = mat("MyrrhJar", "#4f7a6a", 0.6)
+
+    def king(tag, x, y, robe_c, cloak_c, skin, beard_c, crown_kind, gift, turn):
+        s = new_empty(tag, (x, y, 0))
+        s.rotation_euler.z = turn
+        parent_to(s, g)
+        robe = mat(f"{tag}Robe", robe_c, 0.88)
+        cloak = mat(f"{tag}Cloak", cloak_c, 0.9)
+        beard = mat(f"{tag}Beard", beard_c, 0.9)
+        for side in (-1, 1):
+            box(s, f"{tag}Shoe{side}", (0.065, 0.1, 0.035), (side * 0.04, -0.03, 0.018), M("ink"))
+        cyl(s, f"{tag}Robe", 0.13, 0.44, (0, 0, 0.23), robe, vertices=7, taper=0.09)
+        box(s, f"{tag}RobeTrim", (0.2, 0.2, 0.025), (0, 0, 0.035), gold)
+        # cloak over the shoulders, falling down the back
+        cyl(s, f"{tag}Cloak", 0.135, 0.32, (0, 0.025, 0.36), cloak, vertices=7, taper=0.105)
+        cyl(s, f"{tag}Collar", 0.085, 0.035, (0, 0, 0.47), gold, vertices=8)
+        # arms reaching forward to hold the gift out
+        for side in (-1, 1):
+            box(s, f"{tag}Arm{side}", (0.05, 0.055, 0.21), (side * 0.115, -0.035, 0.38), cloak, rot=(0.75, side * 0.1, 0))
+            ico(s, f"{tag}Hand{side}", 0.025, (side * 0.06, -0.14, 0.31), M(skin))
+        # head and beard
+        ico(s, f"{tag}Head", 0.07, (0, 0, 0.585), M(skin), sub=1)
+        for side in (-1, 1):
+            box(s, f"{tag}Eye{side}", (0.014, 0.01, 0.016), (side * 0.025, -0.066, 0.6), M("ink"))
+        ico(s, f"{tag}Nose", 0.012, (0, -0.071, 0.58), M(skin))
+        ico(s, f"{tag}Beard", 0.05, (0, -0.038, 0.52), beard, scale=(1.0, 0.75, 1.1))
+        # gold crown: a band with points
+        cyl(s, f"{tag}Crown", 0.072, 0.05, (0, 0, 0.665), gold, vertices=8)
+        if crown_kind == "points":
+            for k in range(4):
+                a = k * math.pi / 2 + math.pi / 4
+                cyl(s, f"{tag}CrownPoint{k}", 0.018, 0.05, (0.06 * math.cos(a), 0.06 * math.sin(a), 0.71), gold, vertices=4, taper=0.0)
+        elif crown_kind == "tall":
+            cyl(s, f"{tag}CrownTop", 0.06, 0.07, (0, 0, 0.72), gold, vertices=8, taper=0.03)
+            ico(s, f"{tag}CrownJewel", 0.018, (0, -0.058, 0.67), M("red"))
+        else:
+            ico(s, f"{tag}Turban", 0.078, (0, 0.005, 0.65), cloak, scale=(1.05, 1.0, 0.7))
+            cyl(s, f"{tag}Crown", 0.074, 0.035, (0, 0, 0.69), gold, vertices=8)
+            for k in range(4):
+                a = k * math.pi / 2 + math.pi / 4
+                cyl(s, f"{tag}CrownPoint{k}", 0.016, 0.04, (0.062 * math.cos(a), 0.062 * math.sin(a), 0.725), gold, vertices=4, taper=0.0)
+        # gifts held out in front
+        if gift == "gold":
+            box(s, f"{tag}GoldChest", (0.12, 0.08, 0.06), (0, -0.19, 0.3), gold)
+            box(s, f"{tag}GoldLid", (0.125, 0.085, 0.018), (0, -0.19, 0.338), mat("GoldLid", "#f2cf5b", 0.5))
+        elif gift == "frankincense":
+            box(s, f"{tag}IncenseBox", (0.1, 0.075, 0.07), (0, -0.19, 0.305), incense)
+            box(s, f"{tag}IncenseBand", (0.105, 0.08, 0.015), (0, -0.19, 0.31), gold)
+            cyl(s, f"{tag}IncenseLid", 0.035, 0.03, (0, -0.19, 0.355), gold, vertices=6, taper=0.012)
+        else:
+            cyl(s, f"{tag}MyrrhJar", 0.042, 0.08, (0, -0.19, 0.31), myrrh, vertices=7, taper=0.03)
+            cyl(s, f"{tag}MyrrhNeck", 0.02, 0.03, (0, -0.19, 0.362), gold, vertices=6)
+            ico(s, f"{tag}MyrrhStopper", 0.018, (0, -0.19, 0.385), gold)
+        return s
+
+    def camel(tag, x, y, turn, blanket_c, scale=1.0):
+        s = new_empty(tag, (x, y, 0))
+        s.rotation_euler.z = turn
+        s.scale = (scale, scale, scale)
+        parent_to(s, g)
+        blanket = mat(f"{tag}Blanket", blanket_c, 0.9)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box(s, f"{tag}Leg{sx}{sy}", (0.045, 0.045, 0.36), (sx * 0.07, sy * 0.14, 0.18), camel_dark)
+                box(s, f"{tag}Foot{sx}{sy}", (0.055, 0.065, 0.03), (sx * 0.07, sy * 0.14 - 0.005, 0.015), camel_muzzle)
+        box(s, f"{tag}Body", (0.2, 0.4, 0.22), (0, 0.0, 0.46), camel_c)
+        ico(s, f"{tag}Chest", 0.115, (0, -0.16, 0.46), camel_c, scale=(0.95, 1.0, 1.0))
+        ico(s, f"{tag}Rump", 0.115, (0, 0.16, 0.46), camel_c, scale=(0.95, 1.0, 0.95))
+        box(s, f"{tag}Blanket", (0.26, 0.26, 0.025), (0, 0.0, 0.578), blanket)
+        ico(s, f"{tag}Hump", 0.12, (0, 0.0, 0.62), camel_c, scale=(0.9, 1.05, 0.95))
+        box(s, f"{tag}BlanketSide1", (0.012, 0.2, 0.1), (0.125, 0.0, 0.52), blanket)
+        box(s, f"{tag}BlanketSide-1", (0.012, 0.2, 0.1), (-0.125, 0.0, 0.52), blanket)
+        # long neck rising forward, head held high
+        box(s, f"{tag}Neck", (0.1, 0.11, 0.36), (0, -0.24, 0.66), camel_c, rot=(-0.35, 0, 0))
+        box(s, f"{tag}Head", (0.1, 0.2, 0.1), (0, -0.32, 0.86), camel_c, rot=(0.2, 0, 0))
+        box(s, f"{tag}Muzzle", (0.085, 0.07, 0.075), (0, -0.40, 0.835), camel_muzzle, rot=(0.2, 0, 0))
+        for sx in (-1, 1):
+            box(s, f"{tag}Ear{sx}", (0.025, 0.03, 0.06), (sx * 0.04, -0.27, 0.93), camel_dark)
+            box(s, f"{tag}Eye{sx}", (0.014, 0.012, 0.016), (sx * 0.052, -0.34, 0.885), M("ink"))
+        box(s, f"{tag}Bridle", (0.105, 0.018, 0.022), (0, -0.37, 0.855), leather, rot=(0.2, 0, 0))
+        box(s, f"{tag}Tail", (0.025, 0.025, 0.16), (0, 0.23, 0.4), camel_dark, rot=(0.3, 0, 0))
+        return s
+
+    king("KingGold", -0.46, -0.2, "#7a2a8a", "#b8902e", "skin2", "#3a2a1c", "points", "gold", 0.12)
+    king("KingFrankincense", 0.0, -0.24, "#b0303a", "#2f4f7a", "skin", "#d8d0c0", "tall", "frankincense", 0.0)
+    king("KingMyrrh", 0.46, -0.2, "#1f6a5a", "#8a3a2a", "skin3", "#4a3a2c", "turban", "myrrh", -0.12)
+    camel("Camel1", -0.44, 0.42, 0.1, "#a8323a", 0.9)
+    camel("Camel2", 0.0, 0.44, 0.0, "#2f5a8a", 0.95)
+    camel("Camel3", 0.44, 0.42, -0.1, "#c8a13a", 0.9)
+    return g
+
+
 def main() -> None:
     clear_scene()
     island = new_empty("Island", (0, 0, 0))
@@ -1851,6 +1966,17 @@ def main() -> None:
             r += 0.62
         if i == 5:  # nudged outward so the walker can pass outside the chestnut cart
             r += 0.42
+        if i == 4:  # Dec 15: pulled back onto the island (it hung past the edge), turned toward the round evergreen
+            r -= 0.5
+            a -= math.radians(13.0)
+        if i == 14:  # Dec 15: pulled back onto the island, turned toward the lamps
+            r -= 0.15
+            a += math.radians(4.0)
+        if i == 5:  # Dec 15: pulled in a little and made slightly smaller so it sits on the island
+            r -= 0.10
+            h *= 0.85
+        if i == 7:  # Dec 15: pulled in so its branches stay on the island
+            r -= 0.125
         if i % 3 == 0:
             snowy_round_tree(f"Round{i}", polar(r, a), h * 0.85, island)
         else:
@@ -1918,6 +2044,11 @@ def main() -> None:
 
     # December 14: the angel choir in the sky beside the Star of Bethlehem.
     angel_choir(island)
+
+    # December 15: the three wise men with their camels and gifts, on the
+    # outer snow between the round evergreen and the snowman,
+    # on the bookshop side.
+    wise_men(polar(WISE_R, WISE_ANGLE), facing_out(WISE_ANGLE), island)
 
     # The gentleman now strolls the sidewalk (see walker()).
     walker(_HEX0 + math.pi / 6 + math.pi / 3, island)

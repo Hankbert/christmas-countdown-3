@@ -1,3 +1,4 @@
+import { fetchThorndaleWeather, formatWeather } from "./weather.js";
 /**
  * Loads the Dickens Christmas village built in Blender (village.glb): four
  * shopfronts around a big tree on a floating island, a sidewalk, lamps,
@@ -1181,3 +1182,16 @@ window.addEventListener("resize", () => {
   frameDistance();
   applyPlacement();
 });
+
+// Local weather for Thorndale on the info board (LOG-22). Hidden if it cannot load.
+const weatherChip = document.querySelector("#weather-chip");
+if (weatherChip) {
+  fetchThorndaleWeather()
+    .then((weather) => {
+      weatherChip.textContent = formatWeather(weather);
+      weatherChip.hidden = false;
+    })
+    .catch(() => {
+      weatherChip.hidden = true;
+    });
+}

@@ -43,6 +43,9 @@ On December 13, two shepherds with their crooks and three sheep
 came to keep watch on the outer snow behind the bench outside Fezziwig's Bakery.
 On December 14, an angel choir appeared in the sky around the Star of
 Bethlehem, singing from open songbooks.
+On December 15, the three wise men arrived with their camels and gifts
+(gold, frankincense and myrrh) on the outer snow on the bookshop side, and
+the info board gained a chip showing the current weather in Thorndale.
 The browser tab shows a gold Star of Bethlehem favicon.
 
 If your system asks for reduced motion, the spin, the bob, the twinkling, the
