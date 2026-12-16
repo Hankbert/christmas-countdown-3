@@ -1911,6 +1911,108 @@ def wise_men(loc, yaw, island):
     return g
 
 
+# ---------------------------------------------------------------------------
+# December 16: the stable with an ox and a donkey, and an empty manger, on
+# the outer snow. An open-front timber shed with a snowy pitched roof; the
+# ox stands on the left and the donkey on the right, either side of a
+# wooden manger filled with straw (left empty until December 17). Local
+# front is -Y, turned to face outward like the shepherds and wise men.
+# ---------------------------------------------------------------------------
+
+STABLE_SCALE = 1.0
+STABLE_ANGLE = math.radians(271.5)
+STABLE_R = 5.18
+
+
+def stable(loc, yaw, island):
+    g = new_empty("Stable", loc)
+    g.rotation_euler.z = yaw
+    g.scale = (STABLE_SCALE, STABLE_SCALE, STABLE_SCALE)
+    parent_to(g, island)
+    timber = M("wood")
+    dark = M("dark_wood")
+    roof_c = mat("StableRoof", "#5a3b26", 0.9)
+    straw = mat("StableStraw", "#d9b45a", 0.95)
+    straw_dark = mat("StableStrawDark", "#b8933f", 0.95)
+    ox_c = mat("OxHide", "#7a4a2c", 0.9)
+    ox_dark = mat("OxDark", "#4e2e1a", 0.9)
+    ox_light = mat("OxMuzzle", "#c9a98a", 0.9)
+    horn = mat("OxHorn", "#e8dcc0", 0.7)
+    hide = mat("DonkeyHide", "#a3978a", 0.9)
+    hide_dark = mat("DonkeyDark", "#6e655c", 0.9)
+    muzzle = mat("DonkeyMuzzle", "#d8ccba", 0.9)
+
+    # --- The shed: floor, back wall, side walls, front posts. ---
+    W, D, H = 1.10, 0.72, 0.60
+    box(g, "StableFloor", (W, D, 0.03), (0, 0, 0.015), straw_dark)
+    box(g, "StableBackWall", (W, 0.05, H), (0, D / 2 - 0.025, H / 2), timber)
+    for sx in (-1, 1):
+        box(g, f"StableSideWall{sx}", (0.05, D, H), (sx * (W / 2 - 0.025), 0, H / 2), timber)
+        box(g, f"StableFrontPost{sx}", (0.06, 0.06, H), (sx * (W / 2 - 0.03), -D / 2 + 0.03, H / 2), dark)
+        # plank lines on the side walls
+        for k in range(3):
+            box(g, f"StablePlank{sx}{k}", (0.012, D - 0.04, 0.012), (sx * (W / 2 + 0.002), 0, 0.15 + k * 0.15), dark)
+    box(g, "StableBackBeam", (W, 0.06, 0.05), (0, D / 2 - 0.02, H), dark)
+    box(g, "StableFrontBeam", (W, 0.06, 0.05), (0, -D / 2 + 0.03, H), dark)
+    # gable ends (front and back), ridge running front to back
+    prism(g, "StableGableBack", W, 0.04, 0.30, (0, D / 2 - 0.02, H), timber, ridge="y")
+    prism(g, "StableGableFront", W, 0.04, 0.30, (0, -D / 2 + 0.02, H), timber, ridge="y")
+    slab_roof(g, "StableRoof", W, D, 0.30, (0, 0, H), roof_c, M("snow"), ridge="y", overhang=0.06)
+
+    # --- The empty manger in the middle, in front. ---
+    mx, my = 0.0, -0.12
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            box(g, f"MangerLeg{sx}{sy}", (0.03, 0.03, 0.12), (mx + sx * 0.11, my + sy * 0.06, 0.06), dark, rot=(sy * 0.25, 0, 0))
+    box(g, "MangerTrough", (0.32, 0.18, 0.09), (mx, my, 0.15), timber)
+    box(g, "MangerStraw", (0.28, 0.14, 0.03), (mx, my, 0.20), straw)
+    for sx in (-1, 1):
+        box(g, f"MangerSide{sx}", (0.025, 0.19, 0.12), (mx + sx * 0.16, my, 0.16), dark)
+
+    # --- The ox, on the left, facing out. ---
+    def ox(x, y):
+        s = new_empty("StableOx", (x, y, 0))
+        parent_to(s, g)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box(s, f"OxLeg{sx}{sy}", (0.05, 0.05, 0.2), (sx * 0.065, sy * 0.13, 0.1), ox_dark)
+        box(s, "OxBody", (0.21, 0.38, 0.2), (0, 0.0, 0.30), ox_c)
+        ico(s, "OxShoulder", 0.115, (0, -0.13, 0.32), ox_c, scale=(0.95, 1.0, 1.0))
+        box(s, "OxNeck", (0.12, 0.1, 0.12), (0, -0.22, 0.31), ox_c, rot=(0.3, 0, 0))
+        box(s, "OxHead", (0.12, 0.16, 0.11), (0, -0.28, 0.27), ox_c, rot=(0.35, 0, 0))
+        box(s, "OxMuzzle", (0.1, 0.05, 0.07), (0, -0.36, 0.225), ox_light, rot=(0.35, 0, 0))
+        for sx in (-1, 1):
+            box(s, f"OxEye{sx}", (0.014, 0.012, 0.016), (sx * 0.06, -0.29, 0.3), M("ink"))
+            box(s, f"OxEar{sx}", (0.06, 0.025, 0.025), (sx * 0.085, -0.24, 0.32), ox_dark)
+            cyl(s, f"OxHorn{sx}", 0.016, 0.11, (sx * 0.085, -0.24, 0.37), horn, vertices=5, taper=0.004, rot=(0, sx * 0.9, 0))
+        box(s, "OxTail", (0.02, 0.02, 0.16), (0, 0.2, 0.24), ox_dark, rot=(0.2, 0, 0))
+
+    # --- The donkey, on the right, facing out (same build as the Dec 11 donkey, no blanket). ---
+    def donkey(x, y):
+        s = new_empty("StableDonkey", (x, y, 0))
+        s.scale = (0.85, 0.85, 0.85)
+        parent_to(s, g)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                box(s, f"StableDonkeyLeg{sx}{sy}", (0.05, 0.055, 0.25), (sx * 0.065, sy * 0.16, 0.125), hide_dark)
+                box(s, f"StableDonkeyHoof{sx}{sy}", (0.055, 0.06, 0.035), (sx * 0.065, sy * 0.16, 0.018), M("ink"))
+        box(s, "StableDonkeyBody", (0.21, 0.46, 0.2), (0, 0.0, 0.35), hide)
+        ico(s, "StableDonkeyRump", 0.115, (0, 0.2, 0.36), hide, scale=(0.95, 1.0, 0.95))
+        ico(s, "StableDonkeyChest", 0.11, (0, -0.19, 0.36), hide, scale=(0.95, 1.0, 1.0))
+        box(s, "StableDonkeyNeck", (0.12, 0.12, 0.26), (0, -0.27, 0.5), hide, rot=(-0.55, 0, 0))
+        box(s, "StableDonkeyMane", (0.035, 0.1, 0.24), (0, -0.225, 0.53), hide_dark, rot=(-0.55, 0, 0))
+        box(s, "StableDonkeyHead", (0.115, 0.2, 0.12), (0, -0.39, 0.6), hide, rot=(0.35, 0, 0))
+        box(s, "StableDonkeyMuzzle", (0.095, 0.08, 0.085), (0, -0.485, 0.565), muzzle, rot=(0.35, 0, 0))
+        for sx in (-1, 1):
+            box(s, f"StableDonkeyEar{sx}", (0.032, 0.028, 0.17), (sx * 0.045, -0.335, 0.72), hide, rot=(-0.25, sx * 0.22, 0))
+            box(s, f"StableDonkeyEye{sx}", (0.014, 0.012, 0.016), (sx * 0.058, -0.41, 0.625), M("ink"))
+        box(s, "StableDonkeyTail", (0.03, 0.03, 0.17), (0, 0.31, 0.31), hide_dark, rot=(0.35, 0, 0))
+
+    ox(-0.31, 0.06)
+    donkey(0.31, 0.07)
+    return g
+
+
 def main() -> None:
     clear_scene()
     island = new_empty("Island", (0, 0, 0))
@@ -2049,6 +2151,11 @@ def main() -> None:
     # outer snow between the round evergreen and the snowman,
     # on the bookshop side.
     wise_men(polar(WISE_R, WISE_ANGLE), facing_out(WISE_ANGLE), island)
+
+    # December 16: the stable with an ox and a donkey, and an empty manger,
+    # on the outer snow between the bench and the round evergreen, on the
+    # linen shop side.
+    stable(polar(STABLE_R, STABLE_ANGLE), facing_out(STABLE_ANGLE), island)
 
     # The gentleman now strolls the sidewalk (see walker()).
     walker(_HEX0 + math.pi / 6 + math.pi / 3, island)

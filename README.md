@@ -46,6 +46,8 @@ Bethlehem, singing from open songbooks.
 On December 15, the three wise men arrived with their camels and gifts
 (gold, frankincense and myrrh) on the outer snow on the bookshop side, and
 the info board gained a chip showing the current weather in Thorndale.
+On December 16, the stable appeared with an ox and a donkey, and an empty
+manger, on the outer snow on the linen shop side.
 The browser tab shows a gold Star of Bethlehem favicon.
 
 If your system asks for reduced motion, the spin, the bob, the twinkling, the
