@@ -1,6 +1,6 @@
 /**
  * One exact public-domain King James verse for each calendar day,
- * plus the vacation instant: 17 December 2026, 4:30 p.m. America/Toronto.
+ * plus the vacation instant: 16 December 2026, 4:30 p.m. America/Toronto.
  *
  * December has its own verse for every date, in nativity order, so the
  * countdown month reads as one story. Any other date uses that same set,
@@ -13,7 +13,7 @@ export const TIME_ZONE = "America/Toronto";
 export const VACATION = {
   year: 2026,
   month: 12,
-  day: 17,
+  day: 16,
   hour: 16,
   minute: 30,
 };

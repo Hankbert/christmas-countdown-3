@@ -771,11 +771,11 @@ offTitle.className = "off-title";
 offTitle.textContent = "You're off.";
 const offNote = document.createElement("p");
 offNote.className = "off-note";
-offNote.textContent = "Vacation started December 17 at 4:30 p.m., Toronto time.";
+offNote.textContent = "Vacation started December 16 at 4:30 p.m., Toronto time.";
 offEl.append(offTitle, offNote);
 statusEl.append(countdownEl, offEl);
 
-// One candle for each day from December 1 to the 17th, and a star at the door.
+// One candle for each day from December 1 to the vacation day, and a star at the door.
 const CANDLES = VACATION.day;
 const candleNodes = [];
 for (let i = 0; i < CANDLES; i += 1) {
@@ -902,7 +902,7 @@ function renderClock() {
     spokenKey = key;
     spokenEl.textContent = offNow
       ? `You're off. ${verse.text} ${verse.reference}.`
-      : `${parts.days} days, ${parts.hours} hours, ${parts.minutes} minutes until December 17, 4:30 p.m. Toronto. ${verse.text} ${verse.reference}.`;
+      : `${parts.days} days, ${parts.hours} hours, ${parts.minutes} minutes until December 16, 4:30 p.m. Toronto. ${verse.text} ${verse.reference}.`;
   }
 }
 

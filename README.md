@@ -3,7 +3,7 @@
 A floating low-poly island you can spin around in your browser, with a
 little Dickens high street on it at dusk. Blender builds the 3D models,
 Three.js shows them on a web page, and a card along the bottom counts down to
-**December 17, 2026, 4:30 p.m. America/Toronto**. Each calendar day shows one
+**December 16, 2026, 4:30 p.m. America/Toronto**. Each calendar day shows one
 public-domain King James verse, as ordinary HTML text so it stays sharp on a
 phone. After that moment the card stays on **You're off.**
 
