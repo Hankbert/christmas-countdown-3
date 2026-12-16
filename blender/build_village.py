@@ -2010,10 +2010,49 @@ def stable(loc, yaw, island):
 
     ox(-0.31, 0.06)
     donkey(0.31, 0.07)
+    # December 17: baby Jesus in the manger, and the star's warm glow inside.
+    baby_jesus(g)
+    marker("Glow_Stable", g, (0.0, -0.12, 0.46))
+    pool = mat("StableStarPool", "#ffd98a", 0.9, emission=0.7)
+    cyl(g, "StableStarPool", 0.2, 0.006, (0.0, -0.1, 0.033), pool, vertices=10, taper=0.27)
     return g
 
 
+# ---------------------------------------------------------------------------
+# December 17 (final piece): baby Jesus lying in the manger of the stable,
+# with the Star of Bethlehem's light falling on the stable. The baby is a
+# small cream-swaddled bundle with a skin-tone head and a faint gold halo,
+# lying along the manger's straw. A warm glow marker over the manger lets
+# the page put a soft point light inside the stable, and a warm pool of
+# light lies on the stable floor around the manger. Nothing else moves.
+# ---------------------------------------------------------------------------
+
+
+def baby_jesus(g):
+    mx, my = 0.0, -0.12  # the manger, as placed on December 16
+    wrap = mat("BabyWrap", "#f7f1e2", 0.85, emission=0.18)
+    wrap_band = mat("BabyWrapBand", "#e3d3b4", 0.85, emission=0.12)
+    skin = mat("BabySkin", "#f1c9a5", 0.8, emission=0.35)
+    halo_m = mat("BabyHalo", "#ffd76a", 0.4, emission=1.6)
+    top = 0.215  # top of the manger straw
+    # swaddled body lying along X, head toward the ox (left)
+    ico(g, "BabyBody", 0.05, (mx + 0.02, my, top + 0.032), wrap, sub=1, scale=(1.55, 0.72, 0.62))
+    for k, bx in enumerate((-0.005, 0.045)):
+        cyl(g, f"BabyBand{k}", 0.037, 0.012, (mx + bx, my, top + 0.032), wrap_band, vertices=8, rot=(0, math.pi / 2, 0))
+    ico(g, "BabyHead", 0.034, (mx - 0.075, my, top + 0.04), skin, sub=1)
+    # faint halo, a thin flat ring lying just above and behind the head
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.04, minor_radius=0.006, major_segments=12, minor_segments=4,
+                                     location=(mx - 0.075, my + 0.012, top + 0.082))
+    h = bpy.context.active_object
+    h.name = "BabyHalo"
+    h.data.materials.append(halo_m)
+    for poly in h.data.polygons:
+        poly.use_smooth = False
+    parent_to(h, g)
+
+
 def main() -> None:
+
     clear_scene()
     island = new_empty("Island", (0, 0, 0))
 

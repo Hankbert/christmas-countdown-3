@@ -48,6 +48,8 @@ On December 15, the three wise men arrived with their camels and gifts
 the info board gained a chip showing the current weather in Thorndale.
 On December 16, the stable appeared with an ox and a donkey, and an empty
 manger, on the outer snow on the linen shop side.
+As the final piece, baby Jesus now lies in the manger of the stable, and
+the Star of Bethlehem's warm light falls on the stable.
 The browser tab shows a gold Star of Bethlehem favicon.
 
 If your system asks for reduced motion, the spin, the bob, the twinkling, the
